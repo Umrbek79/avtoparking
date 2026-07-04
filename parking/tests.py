@@ -1,11 +1,13 @@
 from django.test import TestCase
-from django.contrib.auth.models import User
+from django.contrib.auth.models import User, Group
 from django.core.cache import cache
+from django.urls import reverse
 from unittest.mock import patch, MagicMock
 from .models import Parking, ParkingIntegration, ParkingSession, Viloyat, Tumanshahar
 from datetime import datetime
 from parking_app.celery import app as celery_app
 from .tasks import debug_task
+from .payment_confirmation import confirm_session_payment
 
 
 def make_parking():
@@ -219,3 +221,71 @@ class CeleryInfraTest(TestCase):
     def test_debug_task_runs_eagerly(self):
         result = debug_task.delay()
         self.assertEqual(result.get(), 'pong')
+
+
+class ConfirmSessionPaymentTest(TestCase):
+
+    def setUp(self):
+        cache.clear()
+        self.parking = make_parking()
+        self.session = make_session(self.parking)
+
+    def test_confirms_pending_session(self):
+        session, fiscal_warning = confirm_session_payment(self.session, payment_type='CASH')
+        session.refresh_from_db()
+        self.assertEqual(session.payment_status, 'CONFIRMED')
+        self.assertEqual(session.payment_type, 'CASH')
+        self.assertIsNotNone(session.payment_confirmed_at)
+        self.assertIsNone(fiscal_warning)  # receipt_device isn't 'KKM', no fiscal attempt
+
+    def test_idempotent_on_already_confirmed(self):
+        self.session.payment_status = 'CONFIRMED'
+        self.session.payment_type = 'CARD'
+        self.session.save()
+
+        session, fiscal_warning = confirm_session_payment(self.session, payment_type='CASH')
+
+        session.refresh_from_db()
+        self.assertEqual(session.payment_type, 'CARD')  # untouched — no override on already-confirmed
+        self.assertIsNone(fiscal_warning)
+
+    def test_no_payment_type_leaves_it_null(self):
+        session, _ = confirm_session_payment(self.session, payment_type=None)
+        session.refresh_from_db()
+        self.assertEqual(session.payment_status, 'CONFIRMED')
+        self.assertIsNone(session.payment_type)
+
+
+class ConfirmSessionPaymentEndpointParityTest(TestCase):
+    """
+    Regression test for the confirm_payment HTTP endpoint after it was
+    rewritten as a thin wrapper around confirm_session_payment(). Named
+    distinctly from the pre-existing ConfirmPaymentViewTest class (which
+    covers KKM/SmartPOS integration scenarios) to avoid clobbering it.
+    """
+
+    def setUp(self):
+        cache.clear()
+        self.parking = make_parking()
+        self.session = make_session(self.parking)
+        group, _ = Group.objects.get_or_create(name='owner')
+        self.parking.user.groups.add(group)
+        self.client.force_login(self.parking.user)
+
+    def test_confirm_payment_endpoint_confirms_session(self):
+        url = reverse('confirm_payment', args=[self.session.id])
+        response = self.client.post(
+            url, data='{"payment_type": "CASH"}', content_type='application/json'
+        )
+        self.assertEqual(response.status_code, 200)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.payment_status, 'CONFIRMED')
+        self.assertEqual(self.session.payment_type, 'CASH')
+
+    def test_confirm_payment_endpoint_already_confirmed(self):
+        self.session.payment_status = 'CONFIRMED'
+        self.session.save()
+        url = reverse('confirm_payment', args=[self.session.id])
+        response = self.client.post(url, data='{}', content_type='application/json')
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['already'])

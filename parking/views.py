@@ -17,6 +17,7 @@ from rest_framework.views import APIView
 from parking_app import settings
 from .models import *
 from .serializers import *
+from .payment_confirmation import confirm_session_payment
 from django.contrib.auth import authenticate, login, logout
 from django.views.decorators.http import require_http_methods
 import json
@@ -2528,11 +2529,8 @@ def confirm_payment(request, session_id):
     except ParkingSession.DoesNotExist:
         return JsonResponse({'error': 'Session not found'}, status=404)
 
-    if session.payment_status == 'CONFIRMED':
-        broadcast_exit_payment_update(session)
-        return JsonResponse({'status': 'confirmed', 'session_id': session.id, 'already': True})
+    already_confirmed = session.payment_status == 'CONFIRMED'
 
-    # Parse payment_type from request body
     payment_type = None
     try:
         body = json.loads(request.body)
@@ -2540,47 +2538,11 @@ def confirm_payment(request, session_id):
     except Exception:
         pass
 
-    session.payment_status = 'CONFIRMED'
-    session.payment_confirmed_at = timezone.now()
-    session.payment_confirmed_by = request.user
-    if payment_type:
-        session.payment_type = payment_type
-    session.save()
-    broadcast_exit_payment_update(session)
-
-    # Send receipt to fiscal integrations only when the parking is configured
-    # to fiscalize via a cash register (KKM) rather than a plain POS printer
-    fiscal_warning = None
-    if payment_type:
-        settings_obj = getattr(parking, 'settings', None)
-        if settings_obj and settings_obj.receipt_device == 'KKM':
-            from parking.integrations.factory import get_integrations
-            integrations = get_integrations(parking)
-            if not integrations:
-                fiscal_warning = 'Кассовый аппарат (ККМ) не настроен для этой парковки — чек не отправлен'
-                logger.warning(
-                    f'No active KKM integration for parking {parking.id}, session {session.id}'
-                )
-            for integration in integrations:
-                try:
-                    uid = integration.send_receipt(session, payment_type)
-                    if uid:
-                        session.receipt_uid = uid
-                        session.save(update_fields=['receipt_uid'])
-                except Exception as e:
-                    fiscal_warning = 'Не удалось отправить чек на кассовый аппарат (ККМ)'
-                    logger.error(
-                        f'Integration {integration.__class__.__name__} failed for session {session.id}: {e}'
-                    )
-
-    # Invalidate repeat-visit cache so next entry for this car today is correctly free
-    from django.core.cache import cache
-    from datetime import date as _date
-    if session.entry_time and session.calculated_amount and session.calculated_amount > 0:
-        rv_key = f'paid_today_{session.parking_id}_{session.nomer.upper()}_{session.entry_time.date()}'
-        cache.set(rv_key, True, 300)
+    session, fiscal_warning = confirm_session_payment(session, payment_type=payment_type, user=request.user)
 
     resp = {'status': 'confirmed', 'session_id': session.id}
+    if already_confirmed:
+        resp['already'] = True
     if fiscal_warning:
         resp['fiscal_warning'] = fiscal_warning
     return JsonResponse(resp)
