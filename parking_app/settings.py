@@ -50,6 +50,13 @@ CHANNEL_LAYERS = {
     }
 }
 
+# Celery — reuses the Redis instance already used for Channels, but a
+# separate DB index (1) to keep keyspaces isolated.
+CELERY_BROKER_URL = 'redis://127.0.0.1:6379/1'
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_RESULT_BACKEND = None
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'corsheaders.middleware.CorsMiddleware',

@@ -4,6 +4,8 @@ from django.core.cache import cache
 from unittest.mock import patch, MagicMock
 from .models import Parking, ParkingIntegration, ParkingSession, Viloyat, Tumanshahar
 from datetime import datetime
+from parking_app.celery import app as celery_app
+from .tasks import debug_task
 
 
 def make_parking():
@@ -202,3 +204,18 @@ class ConfirmPaymentViewTest(TestCase):
         self.session.refresh_from_db()
         self.assertEqual(self.session.payment_status, 'CONFIRMED')
         self.assertIsNone(self.session.receipt_uid)  # uid not set if integration failed
+
+
+class CeleryInfraTest(TestCase):
+
+    def setUp(self):
+        celery_app.conf.task_always_eager = True
+        celery_app.conf.task_eager_propagates = True
+
+    def tearDown(self):
+        celery_app.conf.task_always_eager = False
+        celery_app.conf.task_eager_propagates = False
+
+    def test_debug_task_runs_eagerly(self):
+        result = debug_task.delay()
+        self.assertEqual(result.get(), 'pong')
