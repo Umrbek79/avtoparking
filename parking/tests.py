@@ -3,10 +3,10 @@ from django.contrib.auth.models import User, Group
 from django.core.cache import cache
 from django.urls import reverse
 from unittest.mock import patch, MagicMock
-from .models import Parking, ParkingIntegration, ParkingSession, Viloyat, Tumanshahar
+from .models import Parking, ParkingIntegration, ParkingSession, Viloyat, Tumanshahar, ParkingSettings
 from datetime import datetime
 from parking_app.celery import app as celery_app
-from .tasks import debug_task
+from .tasks import debug_task, auto_confirm_exit_payment
 from .payment_confirmation import confirm_session_payment
 
 
@@ -289,3 +289,57 @@ class ConfirmSessionPaymentEndpointParityTest(TestCase):
         response = self.client.post(url, data='{}', content_type='application/json')
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()['already'])
+
+
+class AutoConfirmExitPaymentTaskTest(TestCase):
+
+    def setUp(self):
+        cache.clear()
+        self.parking = make_parking()
+        self.session = make_session(self.parking)
+        celery_app.conf.task_always_eager = True
+        celery_app.conf.task_eager_propagates = True
+
+    def tearDown(self):
+        celery_app.conf.task_always_eager = False
+        celery_app.conf.task_eager_propagates = False
+
+    def test_confirms_pending_session_without_print_receipt(self):
+        ParkingSettings.objects.create(parking=self.parking, print_receipt=False)
+        auto_confirm_exit_payment.delay(self.session.id)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.payment_status, 'CONFIRMED')
+        self.assertIsNone(self.session.payment_type)
+
+    def test_confirms_as_cash_when_print_receipt_enabled(self):
+        ParkingSettings.objects.create(parking=self.parking, print_receipt=True)
+        auto_confirm_exit_payment.delay(self.session.id)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.payment_status, 'CONFIRMED')
+        self.assertEqual(self.session.payment_type, 'CASH')
+
+    def test_noop_when_already_confirmed(self):
+        self.session.payment_status = 'CONFIRMED'
+        self.session.payment_type = 'CARD'
+        self.session.save()
+        ParkingSettings.objects.create(parking=self.parking, print_receipt=True)
+        auto_confirm_exit_payment.delay(self.session.id)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.payment_type, 'CARD')  # untouched
+
+    def test_noop_when_exit_manual_close(self):
+        ParkingSettings.objects.create(
+            parking=self.parking, print_receipt=True, exit_manual_close=True
+        )
+        auto_confirm_exit_payment.delay(self.session.id)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.payment_status, 'PENDING')
+
+    def test_noop_when_no_settings_row_and_manual_close_defaults_false(self):
+        # No ParkingSettings row at all — defaults (exit_manual_close=False,
+        # print_receipt=False) should apply, same as if the row existed with
+        # its model defaults.
+        auto_confirm_exit_payment.delay(self.session.id)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.payment_status, 'CONFIRMED')
+        self.assertIsNone(self.session.payment_type)
