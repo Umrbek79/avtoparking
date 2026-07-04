@@ -403,3 +403,29 @@ class HandleExitSchedulesAutoConfirmTest(TestCase):
 
         session = ParkingSession.objects.get(id=result['session_id'])
         self.assertEqual(session.status, 'EXITED')
+
+
+class NewExitsApiBacklogTest(TestCase):
+
+    def setUp(self):
+        cache.clear()
+        self.parking = make_parking()
+        group, _ = Group.objects.get_or_create(name='owner')
+        self.parking.user.groups.add(group)
+        self.client.force_login(self.parking.user)
+
+    def test_initial_load_returns_pending_backlog(self):
+        pending = make_session(self.parking)  # status='EXITED', payment_status='PENDING'
+        confirmed = make_session(self.parking)
+        confirmed.payment_status = 'CONFIRMED'
+        confirmed.save()
+
+        url = reverse('new_exits_api')
+        response = self.client.get(url)  # since_id defaults to 0
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        ids = [e['id'] for e in data['exits']]
+        self.assertIn(pending.id, ids)
+        self.assertNotIn(confirmed.id, ids)
+        self.assertEqual(data['since_id'], confirmed.id)  # still anchors to the true max id

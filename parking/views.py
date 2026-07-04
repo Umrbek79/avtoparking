@@ -2063,11 +2063,36 @@ def exit_event_stream(request):
     return JsonResponse({'detail': 'Use /api/new-exits/ instead.'}, status=410)
 
 
+def _is_vip_exit(session):
+    try:
+        return session.is_vip()
+    except Exception:
+        return False
+
+
+def _serialize_new_exit(session, parking):
+    try:
+        is_bl = Blacklist.objects.filter(parking_id=parking.id, nomer__iexact=session.nomer).exists()
+    except Exception:
+        is_bl = False
+    return {
+        'id': session.id,
+        'nomer': session.nomer,
+        'entry_time': session.entry_time.isoformat() if session.entry_time else None,
+        'exit_time': session.exit_time.isoformat() if session.exit_time else None,
+        'calculated_amount': float(session.calculated_amount or 0),
+        'payment_status': session.payment_status,
+        'is_blacklisted': is_bl,
+        'is_repeat': session.is_repeat,
+        'entry_image_path': session.entry_image_path,
+        'exit_image_path': session.exit_image_path,
+    }
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def new_exits_api(request):
     """Polling endpoint: returns exits newer than since_id for the owner's parking."""
-    import json as _json
     if not is_owner(request.user):
         return Response({'detail': 'Forbidden'}, status=403)
     parking = get_parking_for_user(request.user)
@@ -2079,7 +2104,6 @@ def new_exits_api(request):
     except (ValueError, TypeError):
         since_id = 0
 
-    # If since_id not provided, return current max id so client can anchor from now
     if since_id == 0:
         max_id = (
             ParkingSession.objects
@@ -2088,41 +2112,24 @@ def new_exits_api(request):
             .values_list('id', flat=True)
             .first() or 0
         )
-        return Response({'since_id': max_id, 'exits': []})
+        # Anchor to "now" for future polling, but still surface any sessions
+        # still waiting for confirmation (relevant when exit_manual_close=True,
+        # since those are never auto-confirmed and would otherwise be lost
+        # whenever the dashboard is reopened).
+        pending = (
+            ParkingSession.objects
+            .filter(parking_id=parking.id, status='EXITED', payment_status='PENDING')
+            .order_by('id')
+        )
+        results = [_serialize_new_exit(s, parking) for s in pending if not _is_vip_exit(s)]
+        return Response({'since_id': max_id, 'exits': results})
 
     new_exits = list(
         ParkingSession.objects
         .filter(parking_id=parking.id, status='EXITED', id__gt=since_id)
         .order_by('id')[:20]
     )
-
-    results = []
-    for s in new_exits:
-        try:
-            vip = s.is_vip()
-        except Exception:
-            vip = False
-        if vip:
-            continue
-        try:
-            is_bl = Blacklist.objects.filter(
-                parking_id=parking.id, nomer__iexact=s.nomer
-            ).exists()
-        except Exception:
-            is_bl = False
-        results.append({
-            'id': s.id,
-            'nomer': s.nomer,
-            'entry_time': s.entry_time.isoformat() if s.entry_time else None,
-            'exit_time': s.exit_time.isoformat() if s.exit_time else None,
-            'calculated_amount': float(s.calculated_amount or 0),
-            'payment_status': s.payment_status,
-            'is_blacklisted': is_bl,
-            'is_repeat': s.is_repeat,
-            'entry_image_path': s.entry_image_path,
-            'exit_image_path': s.exit_image_path,
-        })
-
+    results = [_serialize_new_exit(s, parking) for s in new_exits if not _is_vip_exit(s)]
     new_since_id = new_exits[-1].id if new_exits else since_id
     return Response({'since_id': new_since_id, 'exits': results})
 

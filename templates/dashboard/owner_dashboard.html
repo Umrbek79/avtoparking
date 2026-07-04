@@ -1503,10 +1503,13 @@ createApp({
     /* ── WebSocket: EXIT EVENTS ── */
     async startExitStream(){
       if(this.exitPollTimer) clearInterval(this.exitPollTimer);
-      // Anchor last known exit id for fallback polling
+      // Anchor last known exit id for fallback polling, and enqueue any
+      // sessions still waiting for confirmation (backlog from exit_manual_close
+      // parkings, where nothing auto-confirms them while the dashboard is closed).
       try{
         const init = await this.api('/api/new-exits/');
         this.lastExitId = init.since_id;
+        for(const s of (init.exits||[])) this._enqueueExit(s);
       }catch(e){ this.lastExitId = 0; }
 
       this._connectExitWs();
