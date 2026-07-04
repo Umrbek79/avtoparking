@@ -387,3 +387,19 @@ class HandleExitSchedulesAutoConfirmTest(TestCase):
 
         session = ParkingSession.objects.get(id=result['session_id'])
         self.assertEqual(session.payment_status, 'PENDING')
+
+    @patch('parking.tasks.auto_confirm_exit_payment.apply_async', side_effect=Exception('redis down'))
+    def test_exit_succeeds_when_scheduling_fails(self, mock_apply_async):
+        from .views import ANPRDataView
+        from datetime import datetime as dt
+
+        view = ANPRDataView()
+        view.handle_entry(self.parking, '01A123BB', dt(2026, 7, 5, 8, 0), 'AA:BB', '', 0.9)
+        result = view.handle_exit(self.parking, '01A123BB', dt(2026, 7, 5, 9, 0), 'CC:DD', '', 0.9)
+
+        # Even though apply_async raised (e.g. broker down), the exit itself
+        # must still be reported as a success to the ANPR camera.
+        self.assertEqual(result['status'], 'success')
+
+        session = ParkingSession.objects.get(id=result['session_id'])
+        self.assertEqual(session.status, 'EXITED')
