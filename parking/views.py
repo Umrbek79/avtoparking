@@ -2119,7 +2119,7 @@ def new_exits_api(request):
         pending = (
             ParkingSession.objects
             .filter(parking_id=parking.id, status='EXITED', payment_status='PENDING')
-            .order_by('id')
+            .order_by('id')[:20]
         )
         results = [_serialize_new_exit(s, parking) for s in pending if not _is_vip_exit(s)]
         return Response({'since_id': max_id, 'exits': results})

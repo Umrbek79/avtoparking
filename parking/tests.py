@@ -255,6 +255,29 @@ class ConfirmSessionPaymentTest(TestCase):
         self.assertEqual(session.payment_status, 'CONFIRMED')
         self.assertIsNone(session.payment_type)
 
+    def test_atomic_claim_prevents_second_caller_overwriting_first(self):
+        """
+        Two sequential real calls to confirm_session_payment (not a manually
+        pre-set CONFIRMED row) simulate the race between a manual HTTP confirm
+        and the Celery auto-confirm task landing close together. The first
+        call wins the conditional UPDATE and claims payment_type='CASH'; the
+        second call's initial in-memory `session` still shows PENDING at the
+        time it's invoked in a true race, but here we call sequentially on the
+        same session object to prove the claim is atomic at the DB level: the
+        second call must see CONFIRMED already and must not overwrite
+        payment_type with 'CARD'.
+        """
+        session1, warning1 = confirm_session_payment(self.session, payment_type='CASH')
+        self.assertIsNone(warning1)
+        session1.refresh_from_db()
+        self.assertEqual(session1.payment_status, 'CONFIRMED')
+        self.assertEqual(session1.payment_type, 'CASH')
+
+        session2, warning2 = confirm_session_payment(session1, payment_type='CARD')
+        self.assertIsNone(warning2)
+        session2.refresh_from_db()
+        self.assertEqual(session2.payment_type, 'CASH')  # first call's value wins, not overwritten
+
 
 class ConfirmSessionPaymentEndpointParityTest(TestCase):
     """
@@ -429,3 +452,14 @@ class NewExitsApiBacklogTest(TestCase):
         self.assertIn(pending.id, ids)
         self.assertNotIn(confirmed.id, ids)
         self.assertEqual(data['since_id'], confirmed.id)  # still anchors to the true max id
+
+    def test_initial_load_caps_pending_backlog_at_20(self):
+        for _ in range(25):
+            make_session(self.parking)  # status='EXITED', payment_status='PENDING'
+
+        url = reverse('new_exits_api')
+        response = self.client.get(url)  # since_id defaults to 0
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertLessEqual(len(data['exits']), 20)

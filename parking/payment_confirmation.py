@@ -3,6 +3,8 @@ import logging
 from django.core.cache import cache
 from django.utils import timezone
 
+from .models import ParkingSession
+
 logger = logging.getLogger(__name__)
 
 
@@ -24,12 +26,27 @@ def confirm_session_payment(session, payment_type=None, user=None):
         broadcast_exit_payment_update(session)
         return session, None
 
-    session.payment_status = 'CONFIRMED'
-    session.payment_confirmed_at = timezone.now()
-    session.payment_confirmed_by = user
-    if payment_type:
-        session.payment_type = payment_type
-    session.save()
+    # Atomically claim the confirmation: only the caller whose UPDATE actually
+    # matches a still-PENDING row proceeds. This closes the check-then-act race
+    # between the manual HTTP confirm and the Celery auto-confirm task landing
+    # within milliseconds of each other — both might see payment_status ==
+    # 'PENDING' on their initial read, but only one of them can win the
+    # conditional UPDATE below.
+    claimed = ParkingSession.objects.filter(
+        pk=session.pk, payment_status='PENDING'
+    ).update(
+        payment_status='CONFIRMED',
+        payment_confirmed_at=timezone.now(),
+        payment_confirmed_by=user,
+        **({'payment_type': payment_type} if payment_type else {}),
+    )
+    session.refresh_from_db()
+
+    if not claimed:
+        # Someone else confirmed it between our check and our update — no-op.
+        broadcast_exit_payment_update(session)
+        return session, None
+
     broadcast_exit_payment_update(session)
 
     fiscal_warning = None
