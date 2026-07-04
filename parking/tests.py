@@ -343,3 +343,47 @@ class AutoConfirmExitPaymentTaskTest(TestCase):
         self.session.refresh_from_db()
         self.assertEqual(self.session.payment_status, 'CONFIRMED')
         self.assertIsNone(self.session.payment_type)
+
+
+class HandleExitSchedulesAutoConfirmTest(TestCase):
+
+    def setUp(self):
+        cache.clear()
+        self.parking = make_parking()
+        ParkingSettings.objects.create(parking=self.parking, print_receipt=True)
+        celery_app.conf.task_always_eager = True
+        celery_app.conf.task_eager_propagates = True
+
+    def tearDown(self):
+        celery_app.conf.task_always_eager = False
+        celery_app.conf.task_eager_propagates = False
+
+    def test_exit_schedules_auto_confirm_task(self):
+        from .views import ANPRDataView
+        from datetime import datetime as dt
+
+        view = ANPRDataView()
+        view.handle_entry(self.parking, '01A123BB', dt(2026, 7, 5, 8, 0), 'AA:BB', '', 0.9)
+        result = view.handle_exit(self.parking, '01A123BB', dt(2026, 7, 5, 9, 0), 'CC:DD', '', 0.9)
+
+        session_id = result['session_id']
+        session = ParkingSession.objects.get(id=session_id)
+        # Eager mode ran the task synchronously as part of handle_exit — it
+        # should have auto-confirmed as CASH (print_receipt=True).
+        self.assertEqual(session.payment_status, 'CONFIRMED')
+        self.assertEqual(session.payment_type, 'CASH')
+
+    def test_exit_does_not_schedule_when_manual_close(self):
+        settings_obj = self.parking.settings
+        settings_obj.exit_manual_close = True
+        settings_obj.save()
+
+        from .views import ANPRDataView
+        from datetime import datetime as dt
+
+        view = ANPRDataView()
+        view.handle_entry(self.parking, '01A123BB', dt(2026, 7, 5, 8, 0), 'AA:BB', '', 0.9)
+        result = view.handle_exit(self.parking, '01A123BB', dt(2026, 7, 5, 9, 0), 'CC:DD', '', 0.9)
+
+        session = ParkingSession.objects.get(id=result['session_id'])
+        self.assertEqual(session.payment_status, 'PENDING')

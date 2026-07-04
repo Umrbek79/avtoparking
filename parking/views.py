@@ -707,6 +707,15 @@ class ANPRDataView(APIView):
                 active_session.save()
                 total_amount = active_session.calculated_amount or 0
 
+            settings_obj = getattr(parking, 'settings', None)
+            manual_close = settings_obj.exit_manual_close if settings_obj else False
+            if not manual_close:
+                from parking.tasks import auto_confirm_exit_payment
+                window_seconds = settings_obj.exit_window_seconds if settings_obj else 10
+                auto_confirm_exit_payment.apply_async(
+                    args=[active_session.id], countdown=window_seconds or 10
+                )
+
             is_bl = Blacklist.objects.filter(nomer__iexact=license_plate).exists()
             try:
                 is_vip_exit = active_session.is_vip()
