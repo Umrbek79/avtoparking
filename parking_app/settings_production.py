@@ -19,9 +19,10 @@ SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', SECRET_KEY)
 ALLOWED_HOSTS = [
     'localhost',
     '127.0.0.1',
-    # Add your production domain here
-    # 'yourdomain.com',
-    # 'www.yourdomain.com',
+    'parking.timetracker.uz',
+    'www.parking.timetracker.uz',
+    'avtoparking.uz',
+    'www.avtoparking.uz',
 ]
 
 # Security settings for production
@@ -146,8 +147,10 @@ LOGGING = {
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:8000",
     "http://127.0.0.1:8000",
-    # Add your production frontend domain here
-    # "https://yourdomain.com",
+    "https://parking.timetracker.uz",
+    "https://www.parking.timetracker.uz",
+    "https://avtoparking.uz",
+    "https://www.avtoparking.uz",
 ]
 
 CORS_ALLOW_CREDENTIALS = True
@@ -156,8 +159,10 @@ CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = [
     "http://localhost:8000",
     "http://127.0.0.1:8000",
-    # Add your production domain here
-    # "https://yourdomain.com",
+    "https://parking.timetracker.uz",
+    "https://www.parking.timetracker.uz",
+    "https://avtoparking.uz",
+    "https://www.avtoparking.uz",
 ]
 
 # Cache — Redis (already running for WebSocket/Channels)
