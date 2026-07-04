@@ -1,0 +1,284 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Парковки{% endblock title %}
+
+{% block content %}
+<div id="app" class="container my-5">
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div id="liveToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header">
+                <strong class="me-auto" id="toastTitle"></strong>
+                <small class="text-muted">Just now</small>
+                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body" id="toastMessage"></div>
+        </div>
+    </div>
+
+    <h1 class="mb-4">Парковки</h1>
+
+    <!-- Add New Item Button -->
+    <button class="btn btn-primary mb-4" @click="createNewItem">Add New Item</button>
+
+    <div class="table-container">
+        <!-- Loader -->
+        <div v-if="loading" class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+
+        <!-- Table -->
+        <table class="table table-hover table-sm table-striped" v-if="!loading">
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nomi</th>
+                <th>Viloyat</th>
+                <th>Tumanshahar</th>
+                <th>Adres</th>
+                <th>Telefon</th>
+                <th>Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr v-for="item in jarimaMaydonList" :key="item.id">
+                <td>[[ item.id ]]</td>
+                <td>[[ item.nomi ]]</td>
+                <td>[[ getViloyatName(item.viloyat) ]]</td>
+                <td>[[ getTumanshaharName(item.tumanshahar) ]]</td>
+                <td>[[ item.adres ]]</td>
+                <td>[[ item.telefon ]]</td>
+                <td>
+                    <button class="btn btn-warning btn-sm" @click="editItem(item)">Edit</button>
+                    <button class="btn btn-danger btn-sm" @click="deleteItem(item.id)">Delete</button>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+    </div>
+
+    <!-- Modal -->
+    <div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editModalLabel">
+                        [[ isEditing ? "Edit Item" : "Add New Item" ]]
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form @submit.prevent="saveItem">
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="nomi" class="form-label">Nomi</label>
+                            <input type="text" id="nomi" class="form-control" v-model="formData.nomi" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="viloyat" class="form-label">Viloyat</label>
+                            <select id="viloyat" class="form-select" v-model="formData.viloyat"
+                                    @change="loadTumanshahar">
+                                <option value="" disabled>Select Viloyat</option>
+                                <option v-for="viloyat in viloyatList" :key="viloyat.id" :value="viloyat.id">
+                                    [[ viloyat.viloyat ]]
+                                </option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="tumanshahar" class="form-label">Tumanshahar</label>
+                            <select id="tumanshahar" class="form-select" v-model="formData.tumanshahar">
+                                <option value="" disabled>Select Tumanshahar</option>
+                                <option v-for="tuman in tumanshaharList" :key="tuman.id" :value="tuman.id">
+                                    [[ tuman.tumanshahar ]]
+                                </option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="adres" class="form-label">Adres <span class="text-muted">(необязательно)</span></label>
+                            <input type="text" id="adres" class="form-control" v-model="formData.adres">
+                        </div>
+                        <div class="mb-3">
+                            <label for="telefon" class="form-label">Telefon <span class="text-muted">(необязательно)</span></label>
+                            <input type="text" id="telefon" class="form-control" v-model="formData.telefon">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">
+                            [[ isEditing ? "Update" : "Create" ]]
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const {createApp} = Vue;
+
+    createApp({
+        delimiters: ['[[', ']]'], // Установили кастомные делимитеры
+
+        data() {
+            return {
+                jarimaMaydonList: [],
+                viloyatList: [],
+                tumanshaharList: [],
+                tumanshaharListAll: [],
+                formData: {
+                    user: 1,
+                    nomi: '',
+                    viloyat: '',
+                    tumanshahar: '',
+                    adres: '',
+                    telefon: ''
+                },
+                loading: false,
+                isEditing: false,
+                currentId: null
+            };
+        },
+        methods: {
+            showToast(title, message, type = 'success') {
+                const toastEl = document.getElementById('liveToast');
+                const toastTitleEl = document.getElementById('toastTitle');
+                const toastMessageEl = document.getElementById('toastMessage');
+
+                // Устанавливаем заголовок и сообщение
+                toastTitleEl.textContent = title;
+                toastMessageEl.textContent = message;
+
+                // Применяем класс для типа уведомления
+                toastEl.className = `toast text-bg-${type} border-0`; // Например, text-bg-success
+
+                // Показываем тост
+                const toast = new bootstrap.Toast(toastEl);
+                toast.show();
+            },
+            fetchData() {
+                this.loading = true;
+                axios.get('/api/jarima-maydon/')
+                    .then(response => {
+                        this.jarimaMaydonList = response.data;
+                    })
+                    .catch(error => {
+                        console.error('Error fetching data:', error);
+                    })
+                    .finally(() => {
+                        this.loading = false;
+                    });
+            },
+            fetchViloyat() {
+                axios.get('/api/viloyat/')
+                    .then(response => {
+                        this.viloyatList = response.data;
+                    });
+            },
+            fetchTumanShaharAll() {
+                axios.get('/api/tumanshaharall/')
+                    .then(response => {
+                        this.tumanshaharListAll = response.data;
+                    });
+            },
+            loadTumanshahar() {
+                const viloyatId = this.formData.viloyat;
+                if (!viloyatId) {
+                    this.tumanshaharList = [];
+                    return;
+                }
+                axios.get(`/api/tumanshahar/?viloyat=${viloyatId}`)
+                    .then(response => {
+                        this.tumanshaharList = response.data;
+                    });
+            },
+            getViloyatName(viloyatId) {
+                const viloyat = this.viloyatList.find(v => v.id === viloyatId);
+                return viloyat ? viloyat.viloyat : 'Unknown';
+            },
+            getTumanshaharName(tumanshaharId) {
+                const tuman = this.tumanshaharListAll.find(t => t.id === tumanshaharId);
+                return tuman ? tuman.tumanshahar : 'Unknown';
+            },
+            saveItem() {
+                this.loading = true;
+                const url = this.isEditing
+                    ? `/api/jarima-maydon/${this.currentId}/`
+                    : '/api/jarima-maydon/';
+                const method = this.isEditing ? 'put' : 'post';
+                axios[method](url, this.formData)
+                    .then(() => {
+                        this.fetchData();
+                        this.resetForm();
+                        const modal = bootstrap.Modal.getInstance(document.getElementById('editModal'));
+                        modal.hide();
+                        this.showToast(
+                            'Success',
+                            this.isEditing ? 'Record updated successfully!' : 'Record added successfully!',
+                            'success'
+                        );
+                    })
+                    .catch(error => {
+                        console.error('Error:', error); // Для отладки в консоли
+                        this.showToast('Error', 'An error occurred while saving the record.', 'danger');
+                    })
+                    .finally(() => {
+                        this.loading = false;
+                    });
+            },
+            editItem(item) {
+                this.isEditing = true;
+                this.currentId = item.id;
+                this.formData = {...item};
+                this.loadTumanshahar();
+                this.showModal();
+            }
+            ,
+            createNewItem() {
+                this.resetForm();
+                this.showModal();
+            }
+            ,
+            deleteItem(id) {
+                if (!confirm('Are you sure?')) return;
+                this.loading = true;
+                axios.delete(`/api/jarima-maydon/${id}/`)
+                    .then(() => {
+                        this.fetchData();
+                        this.showToast('Deleted', 'Record has been deleted.', 'success');
+                    })
+                    .catch(error => {
+                        console.error('Error:', error); // Для отладки в консоли
+                        this.showToast('Error', 'An error occurred while deleting the record.', 'danger');
+                    })
+                    .finally(() => {
+                        this.loading = false;
+                    });
+            },
+            resetForm() {
+                this.isEditing = false;
+                this.currentId = null;
+                this.formData = {
+                    user: 1,
+                    nomi: '',
+                    viloyat: '',
+                    tumanshahar: '',
+                    adres: '',
+                    telefon: ''
+                };
+            }
+            ,
+            showModal() {
+                const modal = new bootstrap.Modal(document.getElementById('editModal'));
+                modal.show();
+            }
+        },
+        mounted() {
+            this.fetchData();
+            this.fetchViloyat();
+            this.fetchTumanShaharAll();
+        }
+    }).mount('#app');
+</script>
+
+{% endblock content %}

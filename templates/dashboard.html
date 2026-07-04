@@ -1,0 +1,1714 @@
+{% extends 'base.html' %}
+
+{% block title %}Панель управления - Парковка{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dashboard-container {
+        display: flex;
+        min-height: 100vh;
+    }
+    .sidebar {
+        width: 250px;
+        background-color: #2c3e50;
+        color: white;
+        padding: 20px 0;
+        position: fixed;
+        height: 100vh;
+        overflow-y: auto;
+    }
+    .sidebar-header {
+        padding: 0 20px 20px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        margin-bottom: 20px;
+    }
+    .sidebar-header h2 {
+        margin: 0;
+        font-size: 1.5rem;
+        color: white;
+    }
+    .sidebar-menu {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+    .sidebar-menu li {
+        margin: 0;
+        padding: 0;
+    }
+    .sidebar-menu a {
+        display: block;
+        padding: 12px 20px;
+        color: rgba(255, 255, 255, 0.8);
+        text-decoration: none;
+        transition: all 0.3s;
+    }
+    .sidebar-menu a:hover {
+        background-color: rgba(255, 255, 255, 0.1);
+        color: white;
+    }
+    .sidebar-menu a.active {
+        background-color: #3498db;
+        color: white;
+    }
+    .sidebar-menu i {
+        margin-right: 10px;
+    }
+    .main-content {
+        flex: 1;
+        margin-left: 250px;
+        padding: 20px;
+        background-color: #f8f9fa;
+    }
+    .content-header {
+        margin-bottom: 20px;
+    }
+    .content-header h1 {
+        margin: 0;
+        font-size: 1.8rem;
+        color: #2c3e50;
+    }
+    .table-container {
+        background-color: white;
+        border-radius: 8px;
+        box-shadow: 0 0 10px rgba(0, 0, 0, 0.05);
+        padding: 20px;
+        overflow-x: auto;
+    }
+    .table {
+        width: 100%;
+        margin-bottom: 0;
+    }
+    .table th {
+        background-color: #f8f9fa;
+        border-bottom: 2px solid #dee2e6;
+    }
+    .table td, .table th {
+        padding: 12px;
+        vertical-align: middle;
+    }
+    .badge {
+        padding: 5px 10px;
+        border-radius: 4px;
+        font-weight: 500;
+    }
+    .badge-success {
+        background-color: #28a745;
+        color: white;
+    }
+    .badge-danger {
+        background-color: #dc3545;
+        color: white;
+    }
+    .btn-link {
+        color: #3498db;
+        text-decoration: none;
+    }
+    .btn-link:hover {
+        text-decoration: underline;
+    }
+    .add-button {
+        margin-bottom: 20px;
+    }
+    .modal-header {
+        background-color: #2c3e50;
+        color: white;
+    }
+    .modal-header .close {
+        color: white;
+    }
+    .form-group {
+        margin-bottom: 1rem;
+    }
+    .form-group label {
+        font-weight: 500;
+        margin-bottom: 0.5rem;
+    }
+    .form-control:focus {
+        border-color: #3498db;
+        box-shadow: 0 0 0 0.2rem rgba(52, 152, 219, 0.25);
+    }
+    .skeleton {
+        display: inline-block;
+        height: 1em;
+        width: 100%;
+        background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+        background-size: 200% 100%;
+        animation: skeleton-loading 1.2s infinite linear;
+        border-radius: 4px;
+    }
+    .skeleton-th {
+        height: 1.2em;
+    }
+    .skeleton-td {
+        height: 1em;
+    }
+    @keyframes skeleton-loading {
+        0% {
+            background-position: 200% 0;
+        }
+        100% {
+            background-position: -200% 0;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-container" id="dashboardApp">
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>Парковка</h2>
+        </div>
+        <ul class="sidebar-menu">
+            <li>
+                <a href="#" :class="{ active: activeMenu === 'jarima-maydonlar' }" @click="setActiveMenu('jarima-maydonlar')">
+                    <i class="bi bi-building"></i> Парковки
+                </a>
+            </li>
+            <li>
+                <a href="#" :class="{ active: activeMenu === 'apparatlar' }" @click="setActiveMenu('apparatlar')">
+                    <i class="bi bi-device-hdd"></i> Аппаратлар
+                </a>
+            </li>
+            <li v-if="isAdmin">
+                <a href="#" :class="{ active: activeMenu === 'users' }" @click="setActiveMenu('users')">
+                    <i class="bi bi-people"></i> Пользователи
+                </a>
+            </li>
+            <li v-if="isAdmin">
+                <a href="#" :class="{ active: activeMenu === 'global-vip' }" @click="setActiveMenu('global-vip')">
+                    <i class="bi bi-star-fill"></i> Глобальные VIP
+                </a>
+            </li>
+            <li>
+                <a href="#" :class="{ active: activeMenu === 'chiqish' }" @click="handleLogout">
+                    <i class="bi bi-box-arrow-right"></i> Чикиш
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Jarima Maydonlar Content -->
+        <div v-if="activeMenu === 'jarima-maydonlar'">
+            <div class="content-header d-flex justify-content-between align-items-center">
+                <h1>Парковки</h1>
+            </div>
+            <button class="btn btn-primary add-button mb-3" @click="showNewJarimaMaydonModal">
+                    <i class="bi bi-plus-circle"></i> Новая парковка
+                </button>
+            <div class="table-container">
+                <table class="table table-striped" v-if="!loadingJarimaMaydonlar">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Номи</th>
+                            <th>Вилоят</th>
+                            <th>Туман/Шаҳар</th>
+                            <th>Манзил</th>
+                            <th>Телефон</th>
+                            <th>Директор</th>
+                            <th>Ҳолати</th>
+                            <th>Аппаратлар</th>
+                            <th>Тарифы</th>
+                            <th>Амаллар</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(item, index) in jarimaMaydonlar" :key="item.id">
+                            <td>[[ index + 1 ]]</td>
+                            <td>[[ item.nomi ]]</td>
+                            <td>[[ item.viloyat_nomi ]]</td>
+                            <td>[[ item.tumanshahar_nomi ]]</td>
+                            <td>[[ item.adres ]]</td>
+                            <td>[[ item.telefon ]]</td>
+                            <td>[[ item.direktor ]]</td>
+                            <td>
+                                <span :class="item.isactive ? 'badge badge-success' : 'badge badge-danger'">
+                                    [[ item.isactive ? 'Актив' : 'Пассив' ]]
+                                </span>
+                            </td>
+                            <td>
+                                <a :href="'/devices/' + item.id + '/'" class="btn btn-sm btn-info">
+                                    <i class="bi bi-camera"></i> Аппаратлар
+                                </a>
+                            </td>
+                            <td>
+                                <a :href="'/dashboard/tarif/' + item.id + '/'" class="btn btn-sm btn-secondary">
+                                    <i class="bi bi-cash"></i> Тарифы
+                                </a>
+                            </td>
+                            <td style="white-space:nowrap;">
+                                <button class="btn btn-sm btn-warning me-1" @click="editJarimaMaydon(item)">
+                                    <i class="bi bi-pencil"></i> Таҳрирлаш
+                                </button>
+                                <a v-if="currentUserIsAdmin" :href="'/dashboard/integration-test/' + item.id + '/'" class="btn btn-sm btn-outline-primary" title="Тест API интеграции">
+                                    <i class="bi bi-terminal"></i> API
+                                </a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <!-- Скелетон-таблица -->
+                <table class="table table-striped" v-else>
+                    <thead>
+                        <tr>
+                            <th v-for="n in 11" :key="n"><span class="skeleton skeleton-th"></span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="n in 5" :key="n">
+                            <td v-for="k in 11" :key="k"><span class="skeleton skeleton-td"></span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Apparatlar Content -->
+        <div v-if="activeMenu === 'apparatlar'">
+            <div class="content-header d-flex justify-content-between align-items-center">
+                <h1>Аппаратлар</h1>
+                <button class="btn btn-primary add-button" @click="showNewApparatModal">
+                    <i class="bi bi-plus-circle"></i> Аппарат қўшиш
+                </button>
+            </div>
+            <div class="table-container">
+                <table class="table table-striped" v-if="!loadingApparatlar">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Парковка</th>
+                            <th>MAC адрес</th>
+                            <th>Серия</th>
+                            <th>Код</th>
+                            <th>Тип</th>
+                            <th>Примечание</th>
+                            <th>Создан</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(item, index) in apparatlar" :key="item.id">
+                            <td>[[ index + 1 ]]</td>
+                            <td>
+                                <span>[[ item.parking_nomi ]]</span>
+                            </td>
+                            <td>[[ item.macadress ]]</td>
+                            <td>[[ item.serial ]]</td>
+                            <td>[[ item.kod ]]</td>
+                            <td>[[ item.device_type ]]</td>
+                            <td>[[ item.primech ]]</td>
+                            <td>[[ formatDate(item.created) ]]</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <!-- Скелетон-таблица для аппаратлар -->
+                <table class="table table-striped" v-else>
+                    <thead>
+                        <tr>
+                            <th v-for="n in 8" :key="n"><span class="skeleton skeleton-th"></span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="n in 5" :key="n">
+                            <td v-for="k in 8" :key="k"><span class="skeleton skeleton-td"></span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <!-- Модальное окно для добавления аппарата -->
+            <div class="modal fade" id="newApparatModal" tabindex="-1" role="dialog" aria-labelledby="newApparatModalLabel" aria-hidden="true">
+                <div class="modal-dialog" role="document">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="newApparatModalLabel">Янги аппарат қўшиш</h5>
+                            <button type="button" class="close" @click="apparatModal.hide()" aria-label="Close">
+                                <span aria-hidden="true">&times;</span>
+                            </button>
+                        </div>
+                        <div class="modal-body">
+                            <form @submit.prevent="createApparat">
+                                <div class="form-group">
+                                    <label for="app_jarimamaydon">Парковка</label>
+                                    <select class="form-control" id="app_jarimamaydon" v-model="newApparat.parking" required>
+                                        <option value="">Танланг</option>
+                                        <option v-for="maydon in jarimaMaydonlar" :key="maydon.id" :value="maydon.id">
+                                            [[ maydon.nomi ]]
+                                        </option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="app_device_type">Тип камеры</label>
+                                    <select class="form-control" id="app_device_type" v-model="newApparat.device_type" required>
+                                        <option value="">Танланг</option>
+                                        <option value="KAMERA">KAMERA</option>
+                                        <option value="QR">QR</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="app_serial">Серийный номер</label>
+                                    <input type="text" class="form-control" id="app_serial" v-model="newApparat.serial" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="app_macadress">MAC адрес</label>
+                                    <input type="text" class="form-control" id="app_macadress" v-model="newApparat.macadress" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="app_kod">Секретный код аппарата</label>
+                                    <input type="text" class="form-control" id="app_kod" v-model="newApparat.kod" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="app_primech">Примечание</label>
+                                    <input type="text" class="form-control" id="app_primech" v-model="newApparat.primech">
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" @click="apparatModal.hide()">Бекор қилиш</button>
+                                    <button type="submit" class="btn btn-primary">Сақлаш</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Модальное окно для редактирования штрафплощадки -->
+        <div class="modal fade" id="editJarimaMaydonModal" tabindex="-1" role="dialog" aria-labelledby="editJarimaMaydonModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-lg" role="document">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="editJarimaMaydonModalLabel">Редактировать парковку</h5>
+                        <button type="button" class="close" @click="editModal.hide()" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <form @submit.prevent="updateJarimaMaydon">
+                            <div class="form-group">
+                                <label for="edit_nomi">Номи</label>
+                                <input type="text" class="form-control" id="edit_nomi" v-model="editingJarimaMaydon.nomi" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit_viloyat">Вилоят</label>
+                                <select class="form-control" id="edit_viloyat" v-model="editingJarimaMaydon.viloyat" @change="onEditViloyatChange" required>
+                                    <option value="">Вилоятни танланг</option>
+                                    <option v-for="viloyat in viloyatlar" :key="viloyat.id" :value="viloyat.id">
+                                        [[ viloyat.viloyat ]]
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit_tumanshahar">Туман/Шаҳар</label>
+                                <select class="form-control" id="edit_tumanshahar" v-model="editingJarimaMaydon.tumanshahar" required>
+                                    <option value="">Туман/Шаҳарни танланг</option>
+                                    <option v-for="tuman in selectedEditTumanlar" :key="tuman.id" :value="tuman.id">
+                                        [[ tuman.tumanshahar ]]
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit_adres">Манзил</label>
+                                <input type="text" class="form-control" id="edit_adres" v-model="editingJarimaMaydon.adres" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit_telefon">Телефон</label>
+                                <input type="text" class="form-control" id="edit_telefon" v-model="editingJarimaMaydon.telefon" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit_direktor">Директор</label>
+                                <input type="text" class="form-control" id="edit_direktor" v-model="editingJarimaMaydon.direktor">
+                            </div>
+                            <div class="form-group">
+                                <div class="custom-control custom-switch">
+                                    <input type="checkbox" class="custom-control-input" id="edit_isactive" v-model="editingJarimaMaydon.isactive">
+                                    <label class="custom-control-label" for="edit_isactive">Актив</label>
+                                </div>
+                            </div>
+                            <hr>
+                            <h6 class="text-muted mb-3"><i class="bi bi-gear"></i> Настройки парковки</h6>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="edit_work_start">Начало работы</label>
+                                        <input type="time" class="form-control" id="edit_work_start" v-model="editingJarimaMaydon.settings.work_start">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="edit_work_end">Конец работы</label>
+                                        <input type="time" class="form-control" id="edit_work_end" v-model="editingJarimaMaydon.settings.work_end">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit_auto_close_days">Авто-закрытие сессий (дней, 0 = выкл)</label>
+                                <input type="number" class="form-control" id="edit_auto_close_days" v-model.number="editingJarimaMaydon.settings.auto_close_days" min="0">
+                            </div>
+                            <div class="form-group">
+                                <label for="edit_exit_window_seconds">Время показа окна выезда (сек)</label>
+                                <input type="number" class="form-control" id="edit_exit_window_seconds" v-model.number="editingJarimaMaydon.settings.exit_window_seconds" min="3" max="300" :disabled="editingJarimaMaydon.settings.exit_manual_close">
+                            </div>
+                            <div class="form-group">
+                                <div class="custom-control custom-switch">
+                                    <input type="checkbox" class="custom-control-input" id="edit_exit_manual_close" v-model="editingJarimaMaydon.settings.exit_manual_close">
+                                    <label class="custom-control-label" for="edit_exit_manual_close">Закрывать окно выезда только вручную</label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <div class="custom-control custom-switch">
+                                    <input type="checkbox" class="custom-control-input" id="edit_use_global_vip" v-model="editingJarimaMaydon.settings.use_global_vip">
+                                    <label class="custom-control-label" for="edit_use_global_vip">Использовать глобальный VIP список</label>
+                                </div>
+                            </div>
+                            <!-- Интеграции (только для суперадмина) -->
+                            <div v-if="currentUserIsAdmin">
+                                <hr>
+                                <h6 class="text-muted mb-2"><i class="bi bi-plug"></i> Интеграции</h6>
+                                <div v-if="editingJarimaMaydon.integrations.length === 0" class="text-muted small mb-2">Нет интеграций</div>
+                                <div v-for="(intg, idx) in editingJarimaMaydon.integrations" :key="intg.id || idx" class="border rounded p-2 mb-2 bg-light">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <strong class="small">[[ intg.type ? intg.type.toUpperCase() : 'Новая' ]]</strong>
+                                        <div>
+                                            <div class="form-check form-switch d-inline-block me-2">
+                                                <input class="form-check-input" type="checkbox" v-model="intg.is_active" :id="'intg_active_'+idx">
+                                                <label class="form-check-label small" :for="'intg_active_'+idx">Активна</label>
+                                            </div>
+                                            <button type="button" class="btn btn-sm btn-outline-danger" @click="removeIntegration(idx)"><i class="bi bi-trash"></i></button>
+                                        </div>
+                                    </div>
+                                    <div class="row g-2">
+                                        <div class="col-6">
+                                            <label class="form-label small mb-1">Тип</label>
+                                            <select class="form-select form-select-sm" v-model="intg.type">
+                                                <option value="smartpos">SmartPOS</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small mb-1">Хост</label>
+                                            <input type="text" class="form-control form-control-sm" v-model="intg.config.host" placeholder="https://api.smartpos.uz">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small mb-1">Логин</label>
+                                            <input type="text" class="form-control form-control-sm" v-model="intg.login">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small mb-1">Пароль</label>
+                                            <input type="text" class="form-control form-control-sm" v-model="intg.password" placeholder="пароль">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small mb-1">Terminal SN</label>
+                                            <input type="text" class="form-control form-control-sm" v-model="intg.config.terminal_sn">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small mb-1">Unit ID</label>
+                                            <input type="number" class="form-control form-control-sm" v-model.number="intg.config.unit_id" placeholder="1">
+                                        </div>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" @click="addIntegration">
+                                    <i class="bi bi-plus-circle"></i> Добавить интеграцию
+                                </button>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" @click="editModal.hide()">Бекор қилиш</button>
+                                <button type="submit" class="btn btn-primary">Сақлаш</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Модальное окно для добавления штрафплощадки -->
+        <div class="modal fade" id="newJarimaMaydonModal" tabindex="-1" role="dialog" aria-labelledby="newJarimaMaydonModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-lg" role="document">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="newJarimaMaydonModalLabel">Добавить парковку</h5>
+                        <button type="button" class="close" @click="modal.hide()" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <form @submit.prevent="createJarimaMaydon">
+                            <div class="form-group">
+                                <label for="nomi">Номи</label>
+                                <input type="text" class="form-control" id="nomi" v-model="newJarimaMaydon.nomi" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="viloyat">Вилоят</label>
+                                <select class="form-control" id="viloyat" v-model="newJarimaMaydon.viloyat" @change="onViloyatChange" required>
+                                    <option value="">Вилоятни танланг</option>
+                                    <option v-for="viloyat in viloyatlar" :key="viloyat.id" :value="viloyat.id">
+                                        [[ viloyat.viloyat ]]
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="tumanshahar">Туман/Шаҳар</label>
+                                <select class="form-control" id="tumanshahar" v-model="newJarimaMaydon.tumanshahar" required>
+                                    <option value="">Туман/Шаҳарни танланг</option>
+                                    <option v-for="tuman in selectedTumanlar" :key="tuman.id" :value="tuman.id">
+                                        [[ tuman.tumanshahar ]]
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="adres">Манзил</label>
+                                <input type="text" class="form-control" id="adres" v-model="newJarimaMaydon.adres" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="telefon">Телефон</label>
+                                <input type="text" class="form-control" id="telefon" v-model="newJarimaMaydon.telefon" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="direktor">Директор</label>
+                                <input type="text" class="form-control" id="direktor" v-model="newJarimaMaydon.direktor">
+                            </div>
+                            <div class="form-group">
+                                <div class="custom-control custom-switch">
+                                    <input type="checkbox" class="custom-control-input" id="isactive" v-model="newJarimaMaydon.isactive">
+                                    <label class="custom-control-label" for="isactive">Актив</label>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" @click="modal.hide()">Бекор қилиш</button>
+                                <button type="submit" class="btn btn-primary">Сақлаш</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Global VIP Content (admin only) -->
+        <div v-if="activeMenu === 'global-vip' && isAdmin">
+            <div class="content-header d-flex justify-content-between align-items-center">
+                <h1><i class="bi bi-star-fill text-warning"></i> Глобальные VIP номера</h1>
+            </div>
+            <p class="text-muted mb-3">Номера из этого списка пропускаются бесплатно на всех парковках (если не отключено в настройках парковки). Можно указать полный номер или суффикс (последние символы).</p>
+            <button class="btn btn-warning add-button mb-3" @click="showAddGlobalVipModal">
+                <i class="bi bi-plus-circle"></i> Добавить номер
+            </button>
+            <div class="table-container">
+                <table class="table table-striped" v-if="!loadingGlobalVip">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Паттерн (суффикс или полный номер)</th>
+                            <th>Примечание</th>
+                            <th>Добавлен</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(item, index) in globalVipList" :key="item.id">
+                            <td>[[ index + 1 ]]</td>
+                            <td><strong>[[ item.pattern ]]</strong></td>
+                            <td>[[ item.primech || '—' ]]</td>
+                            <td>[[ formatDate(item.created) ]]</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning me-1" @click="editGlobalVip(item)">
+                                    <i class="bi bi-pencil"></i> Изменить
+                                </button>
+                                <button class="btn btn-sm btn-danger" @click="deleteGlobalVip(item.id)">
+                                    <i class="bi bi-trash"></i> Удалить
+                                </button>
+                            </td>
+                        </tr>
+                        <tr v-if="globalVipList.length === 0">
+                            <td colspan="5" class="text-center text-muted">Список пуст</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div v-else class="text-center py-4"><div class="spinner-border text-warning"></div></div>
+            </div>
+
+            <!-- Модальное окно добавления Global VIP -->
+            <div class="modal fade" id="globalVipModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title"><i class="bi bi-star-fill text-warning"></i> Добавить VIP номер</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <form @submit.prevent="createGlobalVip">
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <label class="form-label">Паттерн номера *</label>
+                                    <input type="text" class="form-control" v-model="globalVipForm.pattern" placeholder="Напр: AA01A или 777AA" required style="text-transform:uppercase">
+                                    <div class="form-text">Полный номер (01A777AA) или суффикс (777AA, AA) — проверяется с конца номера.</div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Примечание</label>
+                                    <input type="text" class="form-control" v-model="globalVipForm.primech" placeholder="Владелец, организация...">
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                                <button type="submit" class="btn btn-warning">Добавить</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Модальное окно редактирования Global VIP -->
+            <div class="modal fade" id="globalVipEditModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title"><i class="bi bi-pencil-fill text-warning"></i> Редактировать VIP номер</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <form @submit.prevent="saveGlobalVip">
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <label class="form-label">Паттерн номера *</label>
+                                    <input type="text" class="form-control" v-model="globalVipEditForm.pattern" required style="text-transform:uppercase">
+                                    <div class="form-text">Полный номер (01A777AA) или суффикс (777AA, AA).</div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Примечание</label>
+                                    <input type="text" class="form-control" v-model="globalVipEditForm.primech" placeholder="Владелец, организация...">
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                                <button type="submit" class="btn btn-warning">Сохранить</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Users Content (admin only) -->
+        <div v-if="activeMenu === 'users' && isAdmin">
+            <div class="content-header d-flex justify-content-between align-items-center">
+                <h1>Пользователи системы</h1>
+            </div>
+            <button class="btn btn-primary add-button mb-3" @click="showAddPolzovatelModal">
+                <i class="bi bi-plus-circle"></i> Добавить пользователя
+            </button>
+            <div class="table-container">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Логин</th>
+                            <th>Имя пользователя</th>
+                            <th>Email</th>
+                            <th>Имя</th>
+                            <th>Фамилия</th>
+                            <th>Штрафная площадка</th>
+                            <th>Группы</th>
+                            <th>Активен</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(polzovatel, idx) in polzovatels" :key="polzovatel.id">
+                            <td>[[ idx + 1 ]]</td>
+                            <td>[[ polzovatel.login || '-' ]]</td>
+                            <td>[[ polzovatel.user_username || '-' ]]</td>
+                            <td>[[ polzovatel.user_email || '-' ]]</td>
+                            <td>[[ polzovatel.user_first_name || '-' ]]</td>
+                            <td>[[ polzovatel.user_last_name || '-' ]]</td>
+                            <td>[[ polzovatel.parking_nomi || '-' ]]</td>
+                            <td>
+                                <span v-for="group in polzovatel.user_groups" :key="group" 
+                                      class="badge badge-info me-1">
+                                    [[ group ]]
+                                </span>
+                                <span v-if="polzovatel.user_groups.length === 0" class="text-muted">
+                                    Нет групп
+                                </span>
+                            </td>
+                            <td>
+                                <span :class="polzovatel.isactive ? 'badge badge-success' : 'badge badge-danger'">
+                                    [[ polzovatel.isactive ? 'Активен' : 'Неактивен' ]]
+                                </span>
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-warning me-1" @click="editPolzovatel(polzovatel)">
+                                    <i class="bi bi-pencil"></i> Редактировать
+                                </button>
+                                <button class="btn btn-sm btn-danger" @click="deletePolzovatel(polzovatel.id)">
+                                    <i class="bi bi-trash"></i> Удалить
+                                </button>
+                            </td>
+                        </tr>
+                        <tr v-if="polzovatels.length === 0">
+                            <td colspan="10" class="text-center text-muted">Нет пользователей</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Модальное окно для добавления/редактирования пользователя -->
+            <div class="modal fade" id="polzovatelModal" tabindex="-1" aria-labelledby="polzovatelModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="polzovatelModalLabel">[[ isEditingPolzovatel ? 'Редактировать пользователя' : 'Добавить пользователя' ]]</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <form @submit.prevent="savePolzovatel">
+                            <div class="modal-body">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label class="form-label">Имя пользователя *</label>
+                                            <input type="text" class="form-control" v-model="polzovatelForm.username" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">Email</label>
+                                            <input type="email" class="form-control" v-model="polzovatelForm.email">
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">Имя</label>
+                                            <input type="text" class="form-control" v-model="polzovatelForm.first_name">
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">Фамилия</label>
+                                            <input type="text" class="form-control" v-model="polzovatelForm.last_name">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label class="form-label">Пароль [[ isEditingPolzovatel ? '(оставьте пустым, если не хотите менять)' : '*' ]]</label>
+                                            <input type="password" class="form-control" v-model="polzovatelForm.password" :required="!isEditingPolzovatel">
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">Роль *</label>
+                                            <select class="form-select" v-model="polzovatelForm.role" @change="onPolzovatelRoleChange" required>
+                                                <option value="parking">Парковка</option>
+                                                <option value="viloyat">Вилоят</option>
+                                                <option value="shahar">Шаҳар/Туман</option>
+                                                <option value="admin">Администратор</option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">Парковка</label>
+                                            <select class="form-select" v-model="polzovatelForm.parking" :disabled="!showPolzovatelParking" v-show="showPolzovatelParking">
+                                                <option value="">Выберите парковку</option>
+                                                <option v-for="maydon in jarimaMaydonlar" :key="maydon.id" :value="maydon.id">
+                                                    [[ maydon.nomi ]]
+                                                </option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-3" v-show="showPolzovatelViloyat">
+                                            <label class="form-label">Вилоят</label>
+                                            <select class="form-select" v-model="polzovatelForm.viloyat_id" @change="onPolzovatelViloyatChange">
+                                                <option value="">Выберите вилоят</option>
+                                                <option v-for="v in viloyatlar" :key="v.id" :value="v.id">
+                                                    [[ v.viloyat ]]
+                                                </option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-3" v-show="showPolzovatelTumanshahar">
+                                            <label class="form-label">Туман/Шаҳар</label>
+                                            <select class="form-select" v-model="polzovatelForm.tumanshahar_id" :disabled="!polzovatelForm.viloyat_id">
+                                                <option value="">Сначала выберите вилоят</option>
+                                                <option v-for="t in filteredPolzovatelTumanlar" :key="t.id" :value="t.id">
+                                                    [[ t.tumanshahar ]]
+                                                </option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-3">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" v-model="polzovatelForm.isactive" id="isactive">
+                                                <label class="form-check-label" for="isactive">
+                                                    Активен
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                                <button type="submit" class="btn btn-primary">[[ isEditingPolzovatel ? 'Сохранить' : 'Добавить' ]]</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const { createApp } = Vue;
+const app = createApp({
+    delimiters: ['[[', ']]'],
+    data() {
+        return {
+            activeMenu: 'jarima-maydonlar',
+            jarimaMaydonlar: [],
+            apparatlar: [],
+            loadingJarimaMaydonlar: true,
+            loadingApparatlar: true,
+            loadingGlobalVip: false,
+            globalVipList: [],
+            globalVipForm: { pattern: '', primech: '' },
+            globalVipEditForm: { id: null, pattern: '', primech: '' },
+            globalVipModal: null,
+            globalVipEditModal: null,
+            viloyatlar: [],
+            tumanlar: [],
+            currentUserId: {{ request.user.id }},
+            currentUserIsAdmin: {{ request.user.is_superuser|yesno:"true,false" }},
+            apparatModal: null,
+            modal: null,
+            editModal: null,
+            editingJarimaMaydon: {
+                id: null,
+                nomi: '',
+                viloyat: '',
+                tumanshahar: '',
+                adres: '',
+                telefon: '',
+                direktor: '',
+                isactive: true,
+                primech: '',
+                settings: { work_start: '', work_end: '', auto_close_days: 0, exit_window_seconds: 10, exit_manual_close: false, use_global_vip: true },
+                integrations: []
+            },
+            newApparat: {
+                parking: '',
+                device_type: '',
+                serial: '',
+                macadress: '',
+                kod: '',
+                primech: ''
+            },
+            newJarimaMaydon: {
+                nomi: '',
+                viloyat: '',
+                tumanshahar: '',
+                adres: '',
+                telefon: '',
+                direktor: '',
+                isactive: true,
+                primech: ''
+            },
+            users: [],
+            polzovatels: [],
+            isEditingUser: false,
+            isEditingPolzovatel: false,
+            userForm: {
+                username: '',
+                first_name: '',
+                last_name: '',
+                email: '',
+                password: '',
+                groups: []
+            },
+            polzovatelForm: {
+                username: '',
+                first_name: '',
+                last_name: '',
+                email: '',
+                password: '',
+                parking: '',
+                role: 'parking',
+                viloyat_id: '',
+                tumanshahar_id: '',
+                isactive: true
+            },
+            allGroups: []
+        }
+    },
+    computed: {
+        selectedTumanlar() {
+            return this.tumanlar.filter(tuman => tuman.viloyat === parseInt(this.newJarimaMaydon.viloyat));
+        },
+        selectedEditTumanlar() {
+            return this.tumanlar.filter(tuman => tuman.viloyat === parseInt(this.editingJarimaMaydon.viloyat));
+        },
+        isAdmin() {
+            return this.currentUserIsAdmin;
+        },
+        showPolzovatelParking() {
+            return (this.polzovatelForm.role || 'parking') === 'parking';
+        },
+        showPolzovatelViloyat() {
+            const r = (this.polzovatelForm.role || 'parking');
+            return r === 'viloyat' || r === 'shahar';
+        },
+        showPolzovatelTumanshahar() {
+            return (this.polzovatelForm.role || 'parking') === 'shahar';
+        },
+        filteredPolzovatelTumanlar() {
+            if (!this.showPolzovatelTumanshahar) return [];
+            const vId = parseInt(this.polzovatelForm.viloyat_id);
+            if (!vId) return [];
+            return this.tumanlar.filter(t => t.viloyat === vId);
+        }
+    },
+    methods: {
+        setActiveMenu(menu) {
+            this.activeMenu = menu;
+            if (menu === 'jarima-maydonlar') {
+                this.fetchJarimaMaydonlar();
+            } else if (menu === 'apparatlar') {
+                this.fetchApparatlar();
+            } else if (menu === 'users') {
+                this.fetchUsers();
+            } else if (menu === 'global-vip') {
+                this.fetchGlobalVip();
+            }
+        },
+        async fetchJarimaMaydonlar() {
+            this.loadingJarimaMaydonlar = true;
+            try {
+                const response = await fetch('/api/jarima-maydon/');
+                if (response.ok) {
+                    this.jarimaMaydonlar = await response.json();
+                } else {
+                    this.showToast('Ошибка при загрузке данных', 'error');
+                }
+            } catch (error) {
+                this.showToast('Ошибка при загрузке данных', 'error');
+            } finally {
+                this.loadingJarimaMaydonlar = false;
+            }
+        },
+        async fetchApparatlar() {
+            this.loadingApparatlar = true;
+            try {
+                const response = await fetch('/api/devices/');
+                if (response.ok) {
+                    this.apparatlar = await response.json();
+                } else {
+                    this.showToast('Ошибка при загрузке данных', 'error');
+                }
+            } catch (error) {
+                this.showToast('Ошибка при загрузке данных', 'error');
+            } finally {
+                this.loadingApparatlar = false;
+            }
+        },
+        async fetchViloyatlar() {
+            try {
+                const response = await fetch('/api/viloyat/');
+                if (response.ok) {
+                    this.viloyatlar = await response.json();
+                } else {
+                    this.showToast('Вилоятлар рўйхатини юклашда хатолик юз берди', 'error');
+                }
+            } catch (error) {
+                this.showToast('Вилоятлар рўйхатини юклашда хатолик юз берди', 'error');
+            }
+        },
+        async fetchTumanlar() {
+            try {
+                const response = await fetch('/api/tumanshaharall/');
+                if (response.ok) {
+                    this.tumanlar = await response.json();
+                } else {
+                    this.showToast('Туманлар рўйхатини юклашда хатолик юз берди', 'error');
+                }
+            } catch (error) {
+                this.showToast('Туманлар рўйхатини юклашда хатолик юз берди', 'error');
+            }
+        },
+        async fetchUsers() {
+            try {
+                const response = await fetch('/api/polzovatel/');
+                if (response.ok) {
+                    this.polzovatels = await response.json();
+                } else {
+                    this.showToast('Пользователи не загружены', 'error');
+                }
+            } catch (error) {
+                this.showToast('Пользователи не загружены', 'error');
+            }
+        },
+        async fetchAllGroups() {
+            try {
+                const response = await fetch('/api/groups/', {
+                    credentials: 'include'
+                });
+                if (response.ok) {
+                    this.allGroups = await response.json();
+                } else {
+                    this.showToast('Группы не загружены', 'error');
+                }
+            } catch (error) {
+                this.showToast('Группы не загружены', 'error');
+            }
+        },
+        showNewApparatModal() {
+            this.newApparat = {
+                parking: '',
+                device_type: '',
+                serial: '',
+                macadress: '',
+                kod: '',
+                primech: ''
+            };
+            this.apparatModal.show();
+        },
+        showNewJarimaMaydonModal() {
+            this.newJarimaMaydon = {
+                nomi: '',
+                viloyat: '',
+                tumanshahar: '',
+                adres: '',
+                telefon: '',
+                direktor: '',
+                isactive: true,
+                primech: ''
+            };
+            this.modal.show();
+        },
+        async createApparat() {
+            try {
+                const formData = {
+                    ...this.newApparat,
+                    serial: this.newApparat.serial || null,
+                    macadress: this.newApparat.macadress || null,
+                    kod: this.newApparat.kod || null,
+                    primech: this.newApparat.primech || null
+                };
+                const response = await fetch('/api/devices/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify(formData)
+                });
+                if (response.ok) {
+                    const newApparat = await response.json();
+                    this.apparatlar.push(newApparat);
+                    this.apparatModal.hide();
+                    this.showToast('Янги аппарат муваффақиятли қўшилди', 'success');
+                } else {
+                    const error = await response.json();
+                    this.showToast(error.detail || 'Хатолик юз берди', 'error');
+                }
+            } catch (error) {
+                this.showToast('Хатолик юз берди', 'error');
+            }
+        },
+        async editJarimaMaydon(item) {
+            this.editingJarimaMaydon = {
+                id: item.id,
+                nomi: item.nomi,
+                viloyat: item.viloyat,
+                tumanshahar: item.tumanshahar,
+                adres: item.adres,
+                telefon: item.telefon,
+                direktor: item.direktor,
+                isactive: item.isactive,
+                primech: item.primech,
+                settings: { work_start: '', work_end: '', auto_close_days: 0, exit_window_seconds: 10, exit_manual_close: false, use_global_vip: true }
+            };
+            try {
+                const r = await fetch(`/api/parking-settings/?parking=${item.id}`, { credentials: 'include' });
+                if (r.ok) {
+                    const s = await r.json();
+                    this.editingJarimaMaydon.settings = {
+                        work_start: s.work_start || '',
+                        work_end: s.work_end || '',
+                        auto_close_days: s.auto_close_days || 0,
+                        exit_window_seconds: s.exit_window_seconds ?? 10,
+                        exit_manual_close: !!s.exit_manual_close,
+                        use_global_vip: s.use_global_vip !== false
+                    };
+                }
+            } catch(e) {}
+            if (this.currentUserIsAdmin) {
+                try {
+                    const r = await fetch(`/api/parking-integrations/?parking=${item.id}`, { credentials: 'include' });
+                    if (r.ok) {
+                        const list = await r.json();
+                        this.editingJarimaMaydon.integrations = list.map(i => ({
+                            ...i,
+                            config: { host: '', terminal_sn: '', unit_id: 1, ...(i.config || {}) }
+                        }));
+                    }
+                } catch(e) {}
+            }
+            this.editModal.show();
+        },
+        async updateJarimaMaydon() {
+            try {
+                const formData = {
+                    ...this.editingJarimaMaydon,
+                    user: this.currentUserId,
+                    nomi: this.editingJarimaMaydon.nomi || null,
+                    adres: this.editingJarimaMaydon.adres || null,
+                    telefon: this.editingJarimaMaydon.telefon || null,
+                    direktor: this.editingJarimaMaydon.direktor || null,
+                    primech: this.editingJarimaMaydon.primech || null
+                };
+                const response = await fetch(`/api/jarima-maydon/${this.editingJarimaMaydon.id}/`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify(formData)
+                });
+                if (response.ok) {
+                    const updatedJarimaMaydon = await response.json();
+                    const index = this.jarimaMaydonlar.findIndex(item => item.id === this.editingJarimaMaydon.id);
+                    if (index !== -1) {
+                        this.jarimaMaydonlar[index] = updatedJarimaMaydon;
+                    }
+                    // Сохраняем настройки
+                    try {
+                        await fetch(`/api/parking-settings/?parking=${this.editingJarimaMaydon.id}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                            credentials: 'include',
+                            body: JSON.stringify({ parking: this.editingJarimaMaydon.id, ...this.editingJarimaMaydon.settings })
+                        });
+                    } catch(e) {}
+                    // Сохраняем интеграции
+                    if (this.currentUserIsAdmin) {
+                        await this.saveIntegrations(this.editingJarimaMaydon.id);
+                    }
+                    this.editModal.hide();
+                    this.showToast('Парковка успешно обновлена', 'success');
+                } else {
+                    const error = await response.json();
+                    this.showToast(error.detail || 'Хатолик юз берди', 'error');
+                }
+            } catch (error) {
+                this.showToast('Хатолик юз берди', 'error');
+            }
+        },
+        async createJarimaMaydon() {
+            try {
+                const formData = {
+                    ...this.newJarimaMaydon,
+                    user: this.currentUserId,
+                    nomi: this.newJarimaMaydon.nomi || null,
+                    adres: this.newJarimaMaydon.adres || null,
+                    telefon: this.newJarimaMaydon.telefon || null,
+                    direktor: this.newJarimaMaydon.direktor || null,
+                    primech: this.newJarimaMaydon.primech || null
+                };
+                const response = await fetch('/api/jarima-maydon/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify(formData)
+                });
+                if (response.ok) {
+                    const newJarimaMaydon = await response.json();
+                    this.jarimaMaydonlar.push(newJarimaMaydon);
+                    this.modal.hide();
+                    this.showToast('Янги жарима майдон муваффақиятли қўшилди', 'success');
+                } else {
+                    const error = await response.json();
+                    this.showToast(error.detail || 'Хатолик юз берди', 'error');
+                }
+            } catch (error) {
+                this.showToast('Хатолик юз берди', 'error');
+            }
+        },
+        onViloyatChange() {
+            this.newJarimaMaydon.tumanshahar = '';
+        },
+        onEditViloyatChange() {
+            this.editingJarimaMaydon.tumanshahar = '';
+        },
+        addIntegration() {
+            this.editingJarimaMaydon.integrations.push({
+                id: null, type: 'smartpos', login: '', password: '',
+                config: { host: 'https://api.smartpos.uz', terminal_sn: '', unit_id: 1 },
+                is_active: true
+            });
+        },
+        removeIntegration(idx) {
+            const intg = this.editingJarimaMaydon.integrations[idx];
+            if (intg.id) {
+                fetch(`/api/parking-integrations/${intg.id}/`, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                    credentials: 'include'
+                });
+            }
+            this.editingJarimaMaydon.integrations.splice(idx, 1);
+        },
+        async saveIntegrations(parkingId) {
+            const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+            for (const intg of this.editingJarimaMaydon.integrations) {
+                const data = {
+                    parking: parkingId,
+                    type: intg.type,
+                    login: intg.login,
+                    password: intg.password || undefined,
+                    config: intg.config,
+                    is_active: intg.is_active
+                };
+                if (!data.password) delete data.password;
+                try {
+                    if (intg.id) {
+                        await fetch(`/api/parking-integrations/${intg.id}/`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                            credentials: 'include',
+                            body: JSON.stringify(data)
+                        });
+                    } else {
+                        data.password = intg.password;
+                        const r = await fetch('/api/parking-integrations/', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                            credentials: 'include',
+                            body: JSON.stringify(data)
+                        });
+                        if (r.ok) { const saved = await r.json(); intg.id = saved.id; }
+                    }
+                } catch(e) {}
+            }
+        },
+        async fetchGlobalVip() {
+            this.loadingGlobalVip = true;
+            try {
+                const r = await fetch('/api/global-vip/', { credentials: 'include' });
+                if (r.ok) this.globalVipList = await r.json();
+            } catch(e) {}
+            this.loadingGlobalVip = false;
+        },
+        showAddGlobalVipModal() {
+            this.globalVipForm = { pattern: '', primech: '' };
+            this.$nextTick(() => {
+                if (!this.globalVipModal) {
+                    const el = document.getElementById('globalVipModal');
+                    if (el) this.globalVipModal = new bootstrap.Modal(el);
+                }
+                if (this.globalVipModal) this.globalVipModal.show();
+            });
+        },
+        async createGlobalVip() {
+            try {
+                const r = await fetch('/api/global-vip/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                    credentials: 'include',
+                    body: JSON.stringify({ pattern: this.globalVipForm.pattern.toUpperCase().trim(), primech: this.globalVipForm.primech || null })
+                });
+                if (r.ok) {
+                    const obj = await r.json();
+                    this.globalVipList.unshift(obj);
+                    this.globalVipModal.hide();
+                    this.showToast('VIP номер добавлен', 'success');
+                } else {
+                    const err = await r.json();
+                    this.showToast(err.pattern?.[0] || err.detail || 'Ошибка', 'error');
+                }
+            } catch(e) { this.showToast('Ошибка', 'error'); }
+        },
+        editGlobalVip(item) {
+            this.globalVipEditForm = { id: item.id, pattern: item.pattern, primech: item.primech || '' };
+            this.$nextTick(() => {
+                if (!this.globalVipEditModal) {
+                    const el = document.getElementById('globalVipEditModal');
+                    if (el) this.globalVipEditModal = new bootstrap.Modal(el);
+                }
+                if (this.globalVipEditModal) this.globalVipEditModal.show();
+            });
+        },
+        async saveGlobalVip() {
+            try {
+                const r = await fetch(`/api/global-vip/${this.globalVipEditForm.id}/`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                    credentials: 'include',
+                    body: JSON.stringify({ pattern: this.globalVipEditForm.pattern.toUpperCase().trim(), primech: this.globalVipEditForm.primech || null })
+                });
+                if (r.ok) {
+                    const updated = await r.json();
+                    const idx = this.globalVipList.findIndex(x => x.id === updated.id);
+                    if (idx !== -1) this.globalVipList.splice(idx, 1, updated);
+                    this.globalVipEditModal.hide();
+                    this.showToast('VIP номер обновлён', 'success');
+                } else {
+                    const err = await r.json();
+                    this.showToast(err.pattern?.[0] || err.detail || 'Ошибка', 'error');
+                }
+            } catch(e) { this.showToast('Ошибка', 'error'); }
+        },
+        async deleteGlobalVip(id) {
+            if (!confirm('Удалить этот VIP номер?')) return;
+            try {
+                const r = await fetch(`/api/global-vip/${id}/`, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+                    credentials: 'include'
+                });
+                if (r.ok) {
+                    this.globalVipList = this.globalVipList.filter(x => x.id !== id);
+                    this.showToast('Удалено', 'success');
+                } else {
+                    this.showToast('Ошибка при удалении', 'error');
+                }
+            } catch(e) { this.showToast('Ошибка', 'error'); }
+        },
+        formatDate(dateString) {
+            if (!dateString) return '';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('ru-RU');
+        },
+        showToast(message, type = 'info') {
+            Toastify({
+                text: message,
+                duration: 3000,
+                gravity: "top",
+                position: "right",
+                className: type,
+                stopOnFocus: true
+            }).showToast();
+        },
+        async handleLogout() {
+            try {
+                // Get the current domain dynamically
+                const baseUrl = window.location.origin;
+                const logoutUrl = `${baseUrl}/api/auth/logout/`;
+                
+                console.log('Attempting logout to:', logoutUrl);
+                
+                const response = await fetch(logoutUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    },
+                    credentials: 'include'
+                });
+                
+                console.log('Logout response status:', response.status);
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log('Logout result:', result);
+                    this.showToast('Вы успешно вышли из системы', 'success');
+                    setTimeout(() => {
+                        window.location.href = '/login/';
+                    }, 1000);
+                } else {
+                    const errorText = await response.text();
+                    console.error('Logout error response:', errorText);
+                    this.showToast('Ошибка при выходе из системы', 'error');
+                }
+            } catch (error) {
+                console.error('Logout error:', error);
+                this.showToast('Ошибка при выходе из системы', 'error');
+            }
+        },
+        getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        },
+        showAddUserModal() {
+            this.isEditingUser = false;
+            this.userForm = {
+                username: '',
+                first_name: '',
+                last_name: '',
+                email: '',
+                password: '',
+                groups: []
+            };
+            this.fetchAllGroups(); // Fetch groups for the new user
+            new bootstrap.Modal(document.getElementById('userModal')).show();
+        },
+        async editUser(user) {
+            this.isEditingUser = true;
+            this.userForm = {
+                username: user.username,
+                first_name: user.first_name,
+                last_name: user.last_name,
+                email: user.email,
+                password: '', // Password is not editable
+                groups: user.groups.map(group => group.name)
+            };
+            this.fetchAllGroups(); // Fetch groups for the editing user
+            new bootstrap.Modal(document.getElementById('userModal')).show();
+        },
+        async saveUser() {
+            try {
+                const formData = {
+                    username: this.userForm.username,
+                    first_name: this.userForm.first_name || null,
+                    last_name: this.userForm.last_name || null,
+                    email: this.userForm.email || null,
+                    password: this.userForm.password || null,
+                    groups: this.userForm.groups.map(name => {
+                        const group = this.allGroups.find(g => g.name === name);
+                        return group ? group.id : null;
+                    }).filter(id => id !== null)
+                };
+
+                let url = '/api/users/';
+                if (this.isEditingUser) {
+                    url += `${this.userForm.id}/`;
+                    formData.user = this.currentUserId; // Ensure user is updated by current user
+                }
+
+                const response = await fetch(url, {
+                    method: this.isEditingUser ? 'PUT' : 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify(formData)
+                });
+
+                if (response.ok) {
+                    const savedUser = await response.json();
+                    if (this.isEditingUser) {
+                        const index = this.users.findIndex(u => u.id === this.userForm.id);
+                        if (index !== -1) {
+                            this.users[index] = savedUser;
+                        }
+                    } else {
+                        this.users.push(savedUser);
+                    }
+                    // Закрыть модалку через Bootstrap 5 API
+                    bootstrap.Modal.getInstance(document.getElementById('userModal')).hide();
+                    this.showToast('Пользователь успешно сохранен', 'success');
+                } else {
+                    const error = await response.json();
+                    this.showToast(error.detail || 'Ошибка при сохранении пользователя', 'error');
+                }
+            } catch (error) {
+                this.showToast('Ошибка при сохранении пользователя', 'error');
+            }
+        },
+        async deleteUser(userId) {
+            if (confirm('Вы уверены, что хотите удалить этого пользователя?')) {
+                try {
+                    const response = await fetch(`/api/users/${userId}/`, {
+                        method: 'DELETE',
+                        headers: {
+                            'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                        },
+                        credentials: 'include'
+                    });
+                    if (response.ok) {
+                        this.users = this.users.filter(user => user.id !== userId);
+                        this.showToast('Пользователь успешно удален', 'success');
+                    } else {
+                        const error = await response.json();
+                        this.showToast(error.detail || 'Ошибка при удалении пользователя', 'error');
+                    }
+                } catch (error) {
+                    this.showToast('Ошибка при удалении пользователя', 'error');
+                }
+            }
+        },
+        // Методы для работы с Polzovatel
+        showAddPolzovatelModal() {
+            this.isEditingPolzovatel = false;
+            this.polzovatelForm = {
+                username: '',
+                first_name: '',
+                last_name: '',
+                email: '',
+                password: '',
+                parking: '',
+                role: 'parking',
+                viloyat_id: '',
+                tumanshahar_id: '',
+                isactive: true
+            };
+            new bootstrap.Modal(document.getElementById('polzovatelModal')).show();
+        },
+        async editPolzovatel(polzovatel) {
+            this.isEditingPolzovatel = true;
+            this.polzovatelForm = {
+                id: polzovatel.id,
+                username: polzovatel.user_username || '',
+                first_name: polzovatel.user_first_name || '',
+                last_name: polzovatel.user_last_name || '',
+                email: polzovatel.user_email || '',
+                password: '',
+                parking: polzovatel.parking || '',
+                role: polzovatel.role || 'parking',
+                viloyat_id: polzovatel.role_viloyat_id || '',
+                tumanshahar_id: polzovatel.role_tumanshahar_id || '',
+                isactive: polzovatel.isactive
+            };
+            // If role is shahar but viloyat isn't set, infer it from selected tumanshahar.
+            if (
+                (this.polzovatelForm.role === 'shahar')
+                && !this.polzovatelForm.viloyat_id
+                && this.polzovatelForm.tumanshahar_id
+            ) {
+                const tId = parseInt(this.polzovatelForm.tumanshahar_id);
+                const t = this.tumanlar.find(x => x.id === tId);
+                if (t && t.viloyat) {
+                    this.polzovatelForm.viloyat_id = String(t.viloyat);
+                }
+            }
+            new bootstrap.Modal(document.getElementById('polzovatelModal')).show();
+        },
+        onPolzovatelRoleChange() {
+            const r = this.polzovatelForm.role || 'parking';
+            if (r === 'parking') {
+                this.polzovatelForm.viloyat_id = '';
+                this.polzovatelForm.tumanshahar_id = '';
+            } else if (r === 'viloyat') {
+                this.polzovatelForm.parking = '';
+                this.polzovatelForm.tumanshahar_id = '';
+            } else if (r === 'shahar') {
+                this.polzovatelForm.parking = '';
+                this.polzovatelForm.tumanshahar_id = '';
+            } else if (r === 'admin') {
+                this.polzovatelForm.parking = '';
+                this.polzovatelForm.viloyat_id = '';
+                this.polzovatelForm.tumanshahar_id = '';
+            }
+        },
+        onPolzovatelViloyatChange() {
+            this.polzovatelForm.tumanshahar_id = '';
+        },
+        async savePolzovatel() {
+            try {
+                const role = this.polzovatelForm.role || 'parking';
+                const formData = {
+                    username: this.polzovatelForm.username,
+                    first_name: this.polzovatelForm.first_name || '',
+                    last_name: this.polzovatelForm.last_name || '',
+                    email: this.polzovatelForm.email || '',
+                    password: this.polzovatelForm.password || '',
+                    isactive: this.polzovatelForm.isactive,
+                    role: role,
+                    parking: null,
+                    viloyat_id: null,
+                    tumanshahar_id: null,
+                };
+
+                if (role === 'parking') {
+                    formData.parking = this.polzovatelForm.parking || null;
+                } else if (role === 'viloyat') {
+                    formData.viloyat_id = this.polzovatelForm.viloyat_id || null;
+                } else if (role === 'shahar') {
+                    formData.viloyat_id = this.polzovatelForm.viloyat_id || null;
+                    formData.tumanshahar_id = this.polzovatelForm.tumanshahar_id || null;
+                }
+
+                let url = '/api/polzovatel/';
+                if (this.isEditingPolzovatel) {
+                    url += `${this.polzovatelForm.id}/`;
+                }
+
+                const response = await fetch(url, {
+                    method: this.isEditingPolzovatel ? 'PUT' : 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify(formData)
+                });
+
+                if (response.ok) {
+                    const savedPolzovatel = await response.json();
+                    if (this.isEditingPolzovatel) {
+                        const index = this.polzovatels.findIndex(p => p.id === this.polzovatelForm.id);
+                        if (index !== -1) {
+                            this.polzovatels[index] = savedPolzovatel;
+                        }
+                    } else {
+                        this.polzovatels.push(savedPolzovatel);
+                    }
+                    // Закрыть модалку через Bootstrap 5 API
+                    bootstrap.Modal.getInstance(document.getElementById('polzovatelModal')).hide();
+                    this.showToast('Пользователь успешно сохранен', 'success');
+                } else {
+                    const error = await response.json();
+                    this.showToast(error.detail || 'Ошибка при сохранении пользователя', 'error');
+                }
+            } catch (error) {
+                this.showToast('Ошибка при сохранении пользователя', 'error');
+            }
+        },
+        async deletePolzovatel(polzovatelId) {
+            if (confirm('Вы уверены, что хотите удалить этого пользователя?')) {
+                try {
+                    const response = await fetch(`/api/polzovatel/${polzovatelId}/`, {
+                        method: 'DELETE',
+                        headers: {
+                            'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                        },
+                        credentials: 'include'
+                    });
+                    if (response.ok) {
+                        this.polzovatels = this.polzovatels.filter(p => p.id !== polzovatelId);
+                        this.showToast('Пользователь успешно удален', 'success');
+                    } else {
+                        const error = await response.json();
+                        this.showToast(error.detail || 'Ошибка при удалении пользователя', 'error');
+                    }
+                } catch (error) {
+                    this.showToast('Ошибка при удалении пользователя', 'error');
+                }
+            }
+        }
+    },
+    mounted() {
+        this.fetchJarimaMaydonlar();
+        this.fetchViloyatlar();
+        this.fetchTumanlar();
+        this.fetchUsers();
+        this.fetchAllGroups();
+        this.$nextTick(() => {
+            const modalEl = document.getElementById('newJarimaMaydonModal');
+            if (modalEl) this.modal = new bootstrap.Modal(modalEl);
+            const apparatModalEl = document.getElementById('newApparatModal');
+            if (apparatModalEl) this.apparatModal = new bootstrap.Modal(apparatModalEl);
+            const editModalEl = document.getElementById('editJarimaMaydonModal');
+            if (editModalEl) this.editModal = new bootstrap.Modal(editModalEl);
+            // Сброс формы пользователя при закрытии модалки
+            const userModalEl = document.getElementById('userModal');
+            if (userModalEl) {
+                userModalEl.addEventListener('hidden.bs.modal', () => {
+                    this.userForm = {
+                        username: '',
+                        first_name: '',
+                        last_name: '',
+                        email: '',
+                        password: '',
+                        groups: []
+                    };
+                    this.isEditingUser = false;
+                });
+            }
+        });
+    }
+});
+app.mount('#dashboardApp');
+</script>
+{% endblock %}

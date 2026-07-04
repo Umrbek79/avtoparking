@@ -1,0 +1,204 @@
+from django.test import TestCase
+from django.contrib.auth.models import User
+from django.core.cache import cache
+from unittest.mock import patch, MagicMock
+from .models import Parking, ParkingIntegration, ParkingSession, Viloyat, Tumanshahar
+from datetime import datetime
+
+
+def make_parking():
+    user = User.objects.create_user(username='testuser', password='pass')
+    vil = Viloyat.objects.create(viloyat='Test')
+    tum = Tumanshahar.objects.create(tumanshahar='City', viloyat=vil)
+    return Parking.objects.create(
+        user=user, nomi='Test Parking', viloyat=vil, tumanshahar=tum,
+        adres='addr', telefon='123', direktor='Dir'
+    )
+
+
+def make_integration(parking, type='smartpos'):
+    return ParkingIntegration.objects.create(
+        parking=parking, type=type,
+        login='9989000000', password='aA1234567',
+        config={'terminal_sn': 'N5W000', 'unit_id': 1, 'host': 'https://api-dev.smartpos.uz'},
+        is_active=True,
+    )
+
+
+def make_session(parking, amount=15000):
+    return ParkingSession.objects.create(
+        parking=parking, nomer='01A123BB',
+        entry_time=datetime(2026, 6, 21, 8, 0),
+        exit_time=datetime(2026, 6, 21, 9, 0),
+        status='EXITED', payment_status='PENDING',
+        calculated_amount=amount,
+    )
+
+
+class SmartPOSIntegrationTest(TestCase):
+
+    def setUp(self):
+        cache.clear()
+        self.parking = make_parking()
+        self.integration = make_integration(self.parking)
+        self.session = make_session(self.parking)
+
+    @patch('parking.integrations.smartpos.urllib.request.urlopen')
+    def test_authenticate_returns_token(self, mock_urlopen):
+        import json
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps({'access_token': 'tok123'}).encode()
+        mock_resp.__enter__ = lambda s: s
+        mock_resp.__exit__ = MagicMock(return_value=False)
+        mock_urlopen.return_value = mock_resp
+
+        from parking.integrations.smartpos import SmartPOSIntegration
+        integ = SmartPOSIntegration(self.integration)
+        token = integ.authenticate()
+        self.assertEqual(token, 'tok123')
+
+    @patch('parking.integrations.smartpos.urllib.request.urlopen')
+    def test_authenticate_caches_token(self, mock_urlopen):
+        import json
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps({'access_token': 'tok_cached'}).encode()
+        mock_resp.__enter__ = lambda s: s
+        mock_resp.__exit__ = MagicMock(return_value=False)
+        mock_urlopen.return_value = mock_resp
+
+        from parking.integrations.smartpos import SmartPOSIntegration
+        integ = SmartPOSIntegration(self.integration)
+        integ.authenticate()
+        # Verify token is in Django cache (not just instance-level)
+        self.assertEqual(cache.get(integ._cache_key()), 'tok_cached')
+        integ.authenticate()  # second call should use cache
+        self.assertEqual(mock_urlopen.call_count, 1)
+
+    @patch('parking.integrations.smartpos.urllib.request.urlopen')
+    def test_send_receipt_returns_uid(self, mock_urlopen):
+        import json
+        responses = [
+            # first call: authenticate
+            MagicMock(**{
+                'read.return_value': json.dumps({'access_token': 'tok'}).encode(),
+                '__enter__': lambda s: s,
+                '__exit__': MagicMock(return_value=False),
+            }),
+            # second call: send receipt
+            MagicMock(**{
+                'read.return_value': json.dumps({'uid': 'RECEIPT-UID-123'}).encode(),
+                '__enter__': lambda s: s,
+                '__exit__': MagicMock(return_value=False),
+            }),
+        ]
+        mock_urlopen.side_effect = responses
+
+        from parking.integrations.smartpos import SmartPOSIntegration
+        integ = SmartPOSIntegration(self.integration)
+        uid = integ.send_receipt(self.session, 'CASH')
+        self.assertEqual(uid, 'RECEIPT-UID-123')
+
+    @patch('parking.integrations.smartpos.urllib.request.urlopen')
+    def test_send_receipt_401_clears_cache(self, mock_urlopen):
+        import urllib.error
+        cache.set(f'smartpos_token_{self.integration.id}', 'old_token', 3600)
+        err = urllib.error.HTTPError(url='http://x', code=401, msg='Unauthorized', hdrs=None, fp=None)
+        mock_urlopen.side_effect = err
+
+        from parking.integrations.smartpos import SmartPOSIntegration
+        integ = SmartPOSIntegration(self.integration)
+        integ._token = 'old_token'  # prime instance cache too
+        with self.assertRaises(urllib.error.HTTPError):
+            integ.send_receipt(self.session, 'CASH')
+        self.assertIsNone(cache.get(f'smartpos_token_{self.integration.id}'))
+
+    def test_factory_returns_smartpos_for_active_integration(self):
+        from parking.integrations.factory import get_integrations
+        from parking.integrations.smartpos import SmartPOSIntegration
+        integrations = get_integrations(self.parking)
+        self.assertEqual(len(integrations), 1)
+        self.assertIsInstance(integrations[0], SmartPOSIntegration)
+
+    def test_factory_skips_inactive_integration(self):
+        self.integration.is_active = False
+        self.integration.save()
+        from parking.integrations.factory import get_integrations
+        integrations = get_integrations(self.parking)
+        self.assertEqual(len(integrations), 0)
+
+
+class ConfirmPaymentViewTest(TestCase):
+
+    def setUp(self):
+        cache.clear()
+        self.parking = make_parking()
+        self.integration = make_integration(self.parking)
+        self.session = make_session(self.parking)
+        self.client.force_login(self.parking.user)
+        from parking.models import UserProfile
+        UserProfile.objects.create(user=self.parking.user, role='parking')
+
+    @patch('parking.integrations.smartpos.urllib.request.urlopen')
+    def test_confirm_payment_with_cash_triggers_integration(self, mock_urlopen):
+        import json
+        responses = [
+            MagicMock(**{
+                'read.return_value': json.dumps({'access_token': 'tok'}).encode(),
+                '__enter__': lambda s: s,
+                '__exit__': MagicMock(return_value=False),
+            }),
+            MagicMock(**{
+                'read.return_value': json.dumps({'uid': 'UID-CASH'}).encode(),
+                '__enter__': lambda s: s,
+                '__exit__': MagicMock(return_value=False),
+            }),
+        ]
+        mock_urlopen.side_effect = responses
+
+        resp = self.client.post(
+            f'/api/parking-sessions/{self.session.id}/confirm-payment/',
+            data=json.dumps({'payment_type': 'CASH'}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.payment_status, 'CONFIRMED')
+        self.assertEqual(self.session.payment_type, 'CASH')
+        self.assertEqual(self.session.receipt_uid, 'UID-CASH')
+
+    def test_confirm_payment_without_payment_type_works(self):
+        import json
+        resp = self.client.post(
+            f'/api/parking-sessions/{self.session.id}/confirm-payment/',
+            data=json.dumps({}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.payment_status, 'CONFIRMED')
+        self.assertIsNone(self.session.payment_type)
+
+    @patch('parking.integrations.smartpos.urllib.request.urlopen')
+    def test_confirm_payment_integration_error_does_not_block(self, mock_urlopen):
+        import json, urllib.error
+        # auth succeeds, send_receipt raises
+        responses = [
+            MagicMock(**{
+                'read.return_value': json.dumps({'access_token': 'tok'}).encode(),
+                '__enter__': lambda s: s,
+                '__exit__': MagicMock(return_value=False),
+            }),
+        ]
+        mock_urlopen.side_effect = responses + [
+            urllib.error.HTTPError(url='http://x', code=500, msg='Error', hdrs=None, fp=None)
+        ]
+
+        resp = self.client.post(
+            f'/api/parking-sessions/{self.session.id}/confirm-payment/',
+            data=json.dumps({'payment_type': 'CASH'}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.payment_status, 'CONFIRMED')
+        self.assertIsNone(self.session.receipt_uid)  # uid not set if integration failed

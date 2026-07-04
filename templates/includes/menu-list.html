@@ -1,0 +1,71 @@
+{% load i18n static %}
+
+<ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
+    <!-- Add icons to the links using the .nav-icon class
+           with font-awesome or any other icon font library -->
+
+    {% if request.user.is_authenticated %}
+    <li class="nav-item">
+      <a href="{% url 'organization' %}" class="nav-link {% if 'organization' in segment %}active{% endif %}">
+        <i class="nav-icon fas fa-th"></i>
+        <p>
+          Barcha tashkilotlar
+{#          <span class="right badge badge-danger">New</span>#}
+        </p>
+      </a>
+    </li>
+    <li class="nav-item">
+      <a href="{% url 'devices_all_view' %}" class="nav-link {% if 'devices_all_view' in parent %}active{% endif %}">
+        <i class="nav-icon fas fa-address-card"></i>
+        <p>
+          Barcha apparatlar
+{#          <span class="badge badge-info right">6</span>#}
+        </p>
+      </a>
+    </li>
+    <li class="nav-item">
+      <a href="{% url 'all_attendance_view' %}" class="nav-link {% if 'all_attendance_view' in parent %}active{% endif %}">
+        <i class="nav-icon far fa-calendar-alt"></i>
+        <p>
+          Barcha davomatlar
+        </p>
+      </a>
+    </li>
+    <li class="nav-item">
+      <a href="{% url 'view_activity' %}" class="nav-link {% if 'view_activity' in parent %}active{% endif %}">
+        <i class="nav-icon fas fa-chart-bar"></i>
+        <p>
+          Logni ko`rish
+        </p>
+      </a>
+    </li>
+    <li class="nav-item">
+      <a href="{% url 'getmessages' %}" class="nav-link">
+        <i class="nav-icon fas fa-id-badge"></i>
+        <p>
+          Davomatni saqlab olish
+        </p>
+      </a>
+    </li>
+    {% endif %}
+
+    {% if request.user.is_authenticated %}
+        <li class="nav-header">USER</li>
+    <li class="nav-item">
+    <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+        <i class="fa fa-sign-out-alt nav-icon"></i>
+        <button type="submit" class="btn btn-link">Chiqish</button>      
+    </form>
+      
+    </li>
+    {% else %}
+    <li class="nav-item">
+      <a href="{% url 'login' %}" class="nav-link" >
+        <i class="fa fa-sign-in-alt nav-icon"></i>
+        <p>Kirish</p>
+      </a>
+    </li>
+    {% endif %}
+    
+  </ul>

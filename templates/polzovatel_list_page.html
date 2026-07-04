@@ -1,0 +1,457 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+.role-badge { font-size: 0.75rem; padding: 3px 8px; border-radius: 4px; font-weight: 600; }
+.role-admin    { background: #dc3545; color: #fff; }
+.role-viloyat  { background: #0d6efd; color: #fff; }
+.role-shahar   { background: #0dcaf0; color: #000; }
+.role-parking  { background: #6c757d; color: #fff; }
+</style>
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col">
+            <h2>Пользователи системы</h2>
+            <a href="{% url 'dashboard' %}" class="btn btn-secondary mb-3">Назад к дашборду</a>
+            <button class="btn btn-primary mb-3 ms-2" data-bs-toggle="modal" data-bs-target="#addPolzovatelModal">Добавить пользователя</button>
+
+            <div class="table-responsive">
+                <table class="table table-striped" id="polzovatelTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Логин</th>
+                            <th>Имя пользователя</th>
+                            <th>Email</th>
+                            <th>Имя</th>
+                            <th>Фамилия</th>
+                            <th>Роль</th>
+                            <th>Парковка / Регион</th>
+                            <th>Активен</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add User Modal -->
+<div class="modal fade" id="addPolzovatelModal" aria-labelledby="addPolzovatelModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="addPolzovatelModalLabel">Добавить пользователя</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="addPolzovatelForm">
+        <div class="modal-body">
+          <div class="row">
+            <div class="col-md-6">
+              <div class="mb-3">
+                <label class="form-label">Имя пользователя *</label>
+                <input type="text" class="form-control" id="username" name="username" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Email</label>
+                <input type="email" class="form-control" id="email" name="email">
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Имя</label>
+                <input type="text" class="form-control" id="first_name" name="first_name">
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Фамилия</label>
+                <input type="text" class="form-control" id="last_name" name="last_name">
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="mb-3">
+                <label class="form-label">Пароль *</label>
+                <input type="password" class="form-control" id="password" name="password" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Роль *</label>
+                <select class="form-select" id="role" name="role" onchange="onRoleChange('add')" required>
+                  <option value="parking">Парковка</option>
+                  <option value="viloyat">Вилоят</option>
+                  <option value="shahar">Шаҳар/Туман</option>
+                  <option value="admin">Администратор</option>
+                </select>
+              </div>
+              <div class="mb-3" id="parking_row">
+                <label class="form-label">Парковка</label>
+                <select class="form-select" id="jarimamaydon" name="jarimamaydon">
+                  <option value="">Выберите парковку</option>
+                </select>
+              </div>
+              <div class="mb-3 d-none" id="viloyat_row">
+                <label class="form-label">Вилоят</label>
+                <select class="form-select" id="add_viloyat" name="viloyat_id">
+                  <option value="">Выберите вилоят</option>
+                </select>
+              </div>
+              <div class="mb-3 d-none" id="tumanshahar_row">
+                <label class="form-label">Туман/Шаҳар</label>
+                <select class="form-select" id="add_tumanshahar" name="tumanshahar_id">
+                  <option value="">Выберите туман/шаҳар</option>
+                </select>
+              </div>
+              <div class="mb-3">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="isactive" name="isactive" checked>
+                  <label class="form-check-label" for="isactive">Активен</label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal fade" id="editPolzovatelModal" aria-labelledby="editPolzovatelModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="editPolzovatelModalLabel">Редактировать пользователя</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="editPolzovatelForm">
+        <div class="modal-body">
+          <input type="hidden" id="edit_polzovatel_id" name="polzovatel_id">
+          <div class="row">
+            <div class="col-md-6">
+              <div class="mb-3">
+                <label class="form-label">Имя пользователя *</label>
+                <input type="text" class="form-control" id="edit_username" name="username" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Email</label>
+                <input type="email" class="form-control" id="edit_email" name="email">
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Имя</label>
+                <input type="text" class="form-control" id="edit_first_name" name="first_name">
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Фамилия</label>
+                <input type="text" class="form-control" id="edit_last_name" name="last_name">
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="mb-3">
+                <label class="form-label">Новый пароль</label>
+                <input type="password" class="form-control" id="edit_password" name="password">
+                <small class="text-muted">Оставьте пустым, чтобы не менять</small>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Роль *</label>
+                <select class="form-select" id="edit_role" name="role" onchange="onRoleChange('edit')" required>
+                  <option value="parking">Парковка</option>
+                  <option value="viloyat">Вилоят</option>
+                  <option value="shahar">Шаҳар/Туман</option>
+                  <option value="admin">Администратор</option>
+                </select>
+              </div>
+              <div class="mb-3" id="edit_parking_row">
+                <label class="form-label">Парковка</label>
+                <select class="form-select" id="edit_jarimamaydon" name="jarimamaydon">
+                  <option value="">Выберите парковку</option>
+                </select>
+              </div>
+              <div class="mb-3 d-none" id="edit_viloyat_row">
+                <label class="form-label">Вилоят</label>
+                <select class="form-select" id="edit_viloyat" name="viloyat_id">
+                  <option value="">Выберите вилоят</option>
+                </select>
+              </div>
+              <div class="mb-3 d-none" id="edit_tumanshahar_row">
+                <label class="form-label">Туман/Шаҳар</label>
+                <select class="form-select" id="edit_tumanshahar" name="tumanshahar_id">
+                  <option value="">Выберите туман/шаҳар</option>
+                </select>
+              </div>
+              <div class="mb-3">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="edit_isactive" name="isactive">
+                  <label class="form-check-label" for="edit_isactive">Активен</label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal fade" id="deletePolzovatelModal" aria-labelledby="deletePolzovatelModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="deletePolzovatelModalLabel">Подтверждение удаления</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p>Вы уверены, что хотите удалить пользователя <strong id="deletePolzovatelName"></strong>?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+        <button type="button" class="btn btn-danger" id="confirmDeletePolzovatel">Удалить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let polzovatels = [];
+let parkings = [];
+let viloyatlar = [];
+let tumanshaharlar = [];
+let currentPolzovatelId = null;
+
+const ROLE_LABELS = { admin: 'Администратор', viloyat: 'Вилоят', shahar: 'Шаҳар/Туман', parking: 'Парковка' };
+const ROLE_CSS   = { admin: 'role-admin', viloyat: 'role-viloyat', shahar: 'role-shahar', parking: 'role-parking' };
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadPolzovatels();
+    loadParkings();
+    loadViloyatlar();
+    loadTumanshaharlar();
+});
+
+async function loadPolzovatels() {
+    const r = await fetch('/api/polzovatel/');
+    if (r.ok) { polzovatels = await r.json(); renderTable(); }
+}
+
+async function loadParkings() {
+    const r = await fetch('/api/jarima-maydon/');
+    if (r.ok) {
+        parkings = await r.json();
+        populateSelect('jarimamaydon', parkings, 'id', 'nomi', 'Выберите парковку');
+        populateSelect('edit_jarimamaydon', parkings, 'id', 'nomi', 'Выберите парковку');
+    }
+}
+
+async function loadViloyatlar() {
+    const r = await fetch('/api/viloyat/');
+    if (r.ok) {
+        viloyatlar = await r.json();
+        populateSelect('add_viloyat', viloyatlar, 'id', 'viloyat', 'Выберите вилоят');
+        populateSelect('edit_viloyat', viloyatlar, 'id', 'viloyat', 'Выберите вилоят');
+    }
+}
+
+async function loadTumanshaharlar() {
+    const r = await fetch('/api/tumanshaharall/');
+    if (r.ok) {
+        tumanshaharlar = await r.json();
+        populateSelect('add_tumanshahar', tumanshaharlar, 'id', 'tumanshahar', 'Выберите туман/шаҳар');
+        populateSelect('edit_tumanshahar', tumanshaharlar, 'id', 'tumanshahar', 'Выберите туман/шаҳар');
+    }
+}
+
+function populateSelect(id, items, valKey, labelKey, placeholder) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = `<option value="">${placeholder}</option>`;
+    items.forEach(item => {
+        const o = document.createElement('option');
+        o.value = item[valKey];
+        o.textContent = item[labelKey];
+        el.appendChild(o);
+    });
+}
+
+function onRoleChange(prefix) {
+    const role = document.getElementById(prefix === 'add' ? 'role' : 'edit_role').value;
+    const p = prefix === 'add' ? '' : 'edit_';
+    document.getElementById(p + 'parking_row').classList.toggle('d-none', role !== 'parking');
+    document.getElementById(p + 'viloyat_row').classList.toggle('d-none', role !== 'viloyat');
+    document.getElementById(p + 'tumanshahar_row').classList.toggle('d-none', role !== 'shahar');
+}
+
+function getRegionLabel(p) {
+    if (p.role === 'parking')  return p.parking_nomi || '-';
+    if (p.role === 'viloyat') {
+        const v = viloyatlar.find(x => x.id === p.role_viloyat_id);
+        return v ? v.viloyat : '-';
+    }
+    if (p.role === 'shahar') {
+        const t = tumanshaharlar.find(x => x.id === p.role_tumanshahar_id);
+        return t ? t.tumanshahar : '-';
+    }
+    return 'Все';
+}
+
+function renderTable() {
+    const tbody = document.querySelector('#polzovatelTable tbody');
+    tbody.innerHTML = '';
+    polzovatels.forEach((p, i) => {
+        const role = p.role || 'parking';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${i + 1}</td>
+            <td>${p.login || '-'}</td>
+            <td>${p.user_username || '-'}</td>
+            <td>${p.user_email || '-'}</td>
+            <td>${p.user_first_name || '-'}</td>
+            <td>${p.user_last_name || '-'}</td>
+            <td><span class="role-badge ${ROLE_CSS[role] || 'role-parking'}">${ROLE_LABELS[role] || role}</span></td>
+            <td>${getRegionLabel(p)}</td>
+            <td><span class="badge ${p.isactive ? 'bg-success' : 'bg-danger'}">${p.isactive ? 'Да' : 'Нет'}</span></td>
+            <td>
+                <button class="btn btn-sm btn-warning me-1 edit-btn" data-id="${p.id}">Изменить</button>
+                <button class="btn btn-sm btn-danger del-btn" data-id="${p.id}" data-name="${p.user_username || p.login}">Удалить</button>
+            </td>`;
+        tbody.appendChild(tr);
+    });
+    document.querySelectorAll('.edit-btn').forEach(b => b.addEventListener('click', () => openEdit(b.dataset.id)));
+    document.querySelectorAll('.del-btn').forEach(b => b.addEventListener('click', () => openDelete(b.dataset.id, b.dataset.name)));
+}
+
+function openEdit(id) {
+    const p = polzovatels.find(x => x.id == id);
+    if (!p) return;
+    currentPolzovatelId = id;
+    document.getElementById('edit_polzovatel_id').value = p.id;
+    document.getElementById('edit_username').value = p.user_username || '';
+    document.getElementById('edit_email').value = p.user_email || '';
+    document.getElementById('edit_first_name').value = p.user_first_name || '';
+    document.getElementById('edit_last_name').value = p.user_last_name || '';
+    document.getElementById('edit_password').value = '';
+    document.getElementById('edit_isactive').checked = p.isactive;
+
+    const role = p.role || 'parking';
+    document.getElementById('edit_role').value = role;
+    onRoleChange('edit');
+
+    document.getElementById('edit_jarimamaydon').value = p.parking || '';
+    document.getElementById('edit_viloyat').value = p.role_viloyat_id || '';
+    document.getElementById('edit_tumanshahar').value = p.role_tumanshahar_id || '';
+
+    new bootstrap.Modal(document.getElementById('editPolzovatelModal')).show();
+}
+
+function openDelete(id, name) {
+    currentPolzovatelId = id;
+    document.getElementById('deletePolzovatelName').textContent = name;
+    new bootstrap.Modal(document.getElementById('deletePolzovatelModal')).show();
+}
+
+function collectFormData(prefix) {
+    const isEdit = prefix === 'edit_';
+    const role = document.getElementById(isEdit ? 'edit_role' : 'role').value;
+    const data = {
+        username:    document.getElementById(prefix + 'username').value,
+        email:       document.getElementById(prefix + 'email').value,
+        first_name:  document.getElementById(prefix + 'first_name').value,
+        last_name:   document.getElementById(prefix + 'last_name').value,
+        isactive:    document.getElementById(prefix + 'isactive').checked,
+        role:        role,
+        parking:     null,
+        viloyat_id:  null,
+        tumanshahar_id: null,
+    };
+    const pw = document.getElementById(prefix + 'password').value;
+    if (pw) data.password = pw;
+
+    if (role === 'parking') {
+        const v = document.getElementById(isEdit ? 'edit_jarimamaydon' : 'jarimamaydon').value;
+        data.parking = v || null;
+    } else if (role === 'viloyat') {
+        const v = document.getElementById(isEdit ? 'edit_viloyat' : 'add_viloyat').value;
+        data.viloyat_id = v || null;
+    } else if (role === 'shahar') {
+        const v = document.getElementById(isEdit ? 'edit_tumanshahar' : 'add_tumanshahar').value;
+        data.tumanshahar_id = v || null;
+    }
+    return data;
+}
+
+document.getElementById('addPolzovatelForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const data = collectFormData('');
+    if (!data.password) { alert('Введите пароль'); return; }
+    try {
+        const r = await fetch('/api/polzovatel/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+            body: JSON.stringify(data)
+        });
+        if (r.ok) {
+            polzovatels.push(await r.json());
+            renderTable();
+            bootstrap.Modal.getInstance(document.getElementById('addPolzovatelModal')).hide();
+            this.reset();
+            onRoleChange('add');
+        } else {
+            alert('Ошибка: ' + JSON.stringify(await r.json()));
+        }
+    } catch(err) { alert('Ошибка сети'); }
+});
+
+document.getElementById('editPolzovatelForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const data = collectFormData('edit_');
+    try {
+        const r = await fetch(`/api/polzovatel/${currentPolzovatelId}/`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+            body: JSON.stringify(data)
+        });
+        if (r.ok) {
+            const idx = polzovatels.findIndex(p => p.id == currentPolzovatelId);
+            if (idx !== -1) polzovatels[idx] = await r.json();
+            renderTable();
+            bootstrap.Modal.getInstance(document.getElementById('editPolzovatelModal')).hide();
+        } else {
+            alert('Ошибка: ' + JSON.stringify(await r.json()));
+        }
+    } catch(err) { alert('Ошибка сети'); }
+});
+
+document.getElementById('confirmDeletePolzovatel').addEventListener('click', async function() {
+    try {
+        const r = await fetch(`/api/polzovatel/${currentPolzovatelId}/`, {
+            method: 'DELETE',
+            headers: { 'X-CSRFToken': getCookie('csrftoken') }
+        });
+        if (r.ok || r.status === 204) {
+            polzovatels = polzovatels.filter(p => p.id != currentPolzovatelId);
+            renderTable();
+            bootstrap.Modal.getInstance(document.getElementById('deletePolzovatelModal')).hide();
+        } else {
+            alert('Ошибка при удалении');
+        }
+    } catch(err) { alert('Ошибка сети'); }
+});
+
+function getCookie(name) {
+    let val = null;
+    if (document.cookie) {
+        document.cookie.split(';').forEach(c => {
+            c = c.trim();
+            if (c.startsWith(name + '=')) val = decodeURIComponent(c.slice(name.length + 1));
+        });
+    }
+    return val;
+}
+</script>
+{% endblock %}
