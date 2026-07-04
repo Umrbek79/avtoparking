@@ -1,0 +1,16 @@
+[Unit]
+Description=Parking Celery Worker (auto-confirm exit payments)
+After=network.target redis.service
+Wants=redis.service
+
+[Service]
+Type=simple
+# EDIT these three paths for your server before enabling this unit:
+User=www-data
+WorkingDirectory=/opt/parking
+ExecStart=/opt/parking/venv/bin/celery -A parking_app worker --loglevel=info
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
