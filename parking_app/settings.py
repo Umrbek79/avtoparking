@@ -51,8 +51,11 @@ CHANNEL_LAYERS = {
 }
 
 # Celery — reuses the Redis instance already used for Channels, but a
-# separate DB index (1) to keep keyspaces isolated.
-CELERY_BROKER_URL = 'redis://127.0.0.1:6379/1'
+# separate DB index (2) to keep keyspaces isolated. DB 0 is Channels,
+# DB 1 is the production Django cache (settings_production.py) — Celery
+# must not share a DB with the cache, since cache.clear() FLUSHDBs the
+# whole logical database and would wipe pending broker messages too.
+CELERY_BROKER_URL = 'redis://127.0.0.1:6379/2'
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_RESULT_BACKEND = None

@@ -16,5 +16,8 @@
 6. `sudo systemctl status parking-celery` to confirm it's running.
 
 Redis must already be running and reachable at the `CELERY_BROKER_URL` configured in
-`parking_app/settings.py` (`redis://127.0.0.1:6379/1` by default — DB index 1, separate
-from the Channels layer which uses DB index 0).
+`parking_app/settings.py` (`redis://127.0.0.1:6379/2` by default — DB index 2, separate
+from the Channels layer (DB index 0) and the production Django cache (DB index 1,
+see `settings_production.py`). Celery must not share a DB with the cache, since
+`cache.clear()` FLUSHDBs the whole logical database and would wipe pending broker
+messages too.
