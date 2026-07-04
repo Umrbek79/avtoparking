@@ -1769,11 +1769,9 @@ createApp({
         this.exitCountdown--;
         if(this.exitCountdown<=0){
           this.stopExitCountTimer();
-          if(this.settingsForm.print_receipt){
-            this.confirmWithPaymentType('CASH');
-          } else {
-            this.confirmExitModal();
-          }
+          // Сервер сам подтвердит оплату (Celery-задача auto_confirm_exit_payment,
+          // запланированная в handle_exit при выезде). Модалка закроется по
+          // WS-событию payment_update через _onExitPaymentUpdate.
         }
       },1000);
     },
