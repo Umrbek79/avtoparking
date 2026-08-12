@@ -1,0 +1,32 @@
+[Unit]
+Description=Parking
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+User=root
+Group=root
+WorkingDirectory=/www/wwwroot/parking.timetracker.uz/
+# asgi.py defaults DJANGO_SETTINGS_MODULE to parking_app.settings (dev) if this
+# isn't set — without it the app silently runs with DEBUG=True and SQLite.
+Environment=DJANGO_SETTINGS_MODULE=parking_app.settings_production
+EnvironmentFile=-/www/wwwroot/parking.timetracker.uz/parking.env
+ExecStart=/www/wwwroot/parking.timetracker.uz/venv/bin/gunicorn parking_app.asgi:application \
+    --bind 0.0.0.0:8005 \
+    --workers 4 \
+    --worker-class uvicorn.workers.UvicornWorker \
+    --timeout 60 \
+    --graceful-timeout 15 \
+    --keep-alive 5 \
+    --max-requests 500 \
+    --max-requests-jitter 50
+Restart=always
+RestartSec=5
+MemoryMax=2G
+MemorySwapMax=0
+StandardOutput=append:/www/wwwlogs/parking.app.log
+StandardError=append:/www/wwwlogs/parking.app.error.log
+
+[Install]
+WantedBy=multi-user.target

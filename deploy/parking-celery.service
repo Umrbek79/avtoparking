@@ -1,0 +1,29 @@
+[Unit]
+Description=Parking Celery Worker (auto-confirm exit payments)
+After=network.target redis.service
+Wants=redis.service
+
+[Service]
+Type=simple
+# EDIT these paths/user for your server before enabling this unit.
+# Must match the user the main app (parking.service) runs as and owns the
+# venv as — on this project's server that's root, because the venv's
+# python is a symlink into /root/.pyenv, which non-root users can't reach
+# (/root is mode 750). If your venv uses a system-wide Python instead,
+# a less-privileged user (e.g. www-data) can be used here instead.
+User=root
+Group=root
+WorkingDirectory=/www/wwwroot/parking.timetracker.uz
+# parking_app/celery.py defaults DJANGO_SETTINGS_MODULE to parking_app.settings
+# (dev). Uncomment the line below in production so the worker doesn't
+# silently run under dev settings:
+Environment=DJANGO_SETTINGS_MODULE=parking_app.settings_production
+# Same DB_* credentials the main app reads (see parking.service) — the worker
+# writes to the DB too (auto-confirm exit payments) and must hit the same one.
+EnvironmentFile=-/www/wwwroot/parking.timetracker.uz/parking.env
+ExecStart=/www/wwwroot/parking.timetracker.uz/venv/bin/celery -A parking_app worker --loglevel=info
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

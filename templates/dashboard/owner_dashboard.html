@@ -1,0 +1,2221 @@
+{% extends 'base.html' %}
+{% block title %}Панель руководителя{% endblock %}
+
+{% block extra_css %}
+<style>
+:root {
+  --blue: #2563eb; --blue-dark: #1d4ed8; --green: #16a34a;
+  --red: #dc2626; --orange: #ea580c; --gray: #64748b;
+  --bg: #f1f5f9; --card: #fff; --border: #e2e8f0;
+  --text: #1e293b; --text-muted: #94a3b8;
+}
+body { background: var(--bg); }
+
+/* PARKING TITLE */
+.parking-title-bar { display:flex; align-items:center; gap:.5rem; }
+.parking-title-icon { font-size:1.4rem; line-height:1; }
+.parking-title-text { font-size:1.25rem; font-weight:700; color:var(--text); letter-spacing:-.01em; }
+.parking-title-skeleton { width:180px; height:28px; background:#e2e8f0; border-radius:8px; animation:pulse 1.5s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+@media(max-width:767px){
+  .parking-title-text { font-size:1rem; }
+  .parking-title-icon { font-size:1.1rem; }
+}
+
+/* NAV */
+.owner-nav { display:flex; gap:4px; background:#fff; border-radius:14px; padding:6px; box-shadow:0 2px 8px rgba(0,0,0,.07); flex-wrap:wrap; margin-bottom:1.5rem; }
+.owner-nav .nav-btn { border:none; background:transparent; border-radius:10px; padding:.45rem 1rem; font-size:.9rem; font-weight:500; color:var(--gray); cursor:pointer; transition:all .15s; display:flex; align-items:center; gap:6px; white-space:nowrap; }
+.owner-nav .nav-btn:hover { background:var(--bg); color:var(--text); }
+.owner-nav .nav-btn.active { background:var(--blue); color:#fff; }
+.owner-nav .nav-btn .badge-count { background:rgba(255,255,255,.3); border-radius:20px; padding:1px 7px; font-size:.75rem; }
+.owner-nav .nav-btn:not(.active) .badge-count { background:#e2e8f0; color:var(--gray); }
+
+/* MOBILE NAV TOGGLE */
+.nav-toggle-bar { display:none; }
+
+/* STATS */
+.stat-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:1rem; margin-bottom:1.5rem; }
+.stat-card { background:#fff; border-radius:14px; padding:1.25rem 1.5rem; box-shadow:0 2px 8px rgba(0,0,0,.06); display:flex; align-items:center; gap:1rem; }
+.stat-card .icon { width:48px; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0; }
+.stat-card .icon.blue   { background:#eff6ff; color:var(--blue); }
+.stat-card .icon.green  { background:#f0fdf4; color:var(--green); }
+.stat-card .icon.orange { background:#fff7ed; color:var(--orange); }
+.stat-card .icon.purple { background:#f5f3ff; color:#7c3aed; }
+.stat-card .val { font-size:1.7rem; font-weight:700; color:var(--text); line-height:1; }
+.stat-card .lbl { font-size:.82rem; color:var(--gray); margin-top:2px; }
+
+/* MOBILE */
+@media(max-width:767px){
+  .container { padding-left:.65rem!important; padding-right:.65rem!important; }
+  .py-4 { padding-top:.85rem!important; padding-bottom:.85rem!important; }
+
+  /* Nav toggle button */
+  .nav-toggle-bar {
+    display:flex; align-items:center; justify-content:space-between;
+    width:100%; background:#fff; border:none; border-radius:12px;
+    padding:.7rem 1rem; box-shadow:0 2px 8px rgba(0,0,0,.07);
+    cursor:pointer; margin-bottom:.6rem;
+  }
+  .ntb-left { display:flex; align-items:center; gap:8px; font-weight:600; color:var(--text); font-size:.93rem; }
+  .ntb-chevron { color:var(--gray); font-size:1rem; transition:transform .2s; }
+  .ntb-chevron.open { transform:rotate(180deg); }
+
+  /* Nav list hidden/shown */
+  .owner-nav { display:none; flex-direction:column; gap:2px; margin-bottom:.75rem; }
+  .owner-nav.nav-open { display:flex; }
+  .owner-nav .nav-btn { justify-content:flex-start; width:100%; padding:.55rem 1rem; }
+
+  /* Compact stat cards: 2 per row */
+  .stat-cards { grid-template-columns:1fr 1fr; gap:.5rem; margin-bottom:.75rem; }
+  .stat-card { padding:.6rem .8rem; gap:.55rem; border-radius:11px; }
+  .stat-card .icon { width:34px; height:34px; font-size:1rem; border-radius:9px; flex-shrink:0; }
+  .stat-card .val { font-size:1.15rem; }
+  .stat-card .lbl { font-size:.7rem; }
+  .stat-card .extra { font-size:.65rem; }
+}
+
+/* CARD */
+.page-card { background:#fff; border-radius:14px; box-shadow:0 2px 8px rgba(0,0,0,.06); overflow:hidden; margin-bottom:1.25rem; }
+.page-card-header { padding:1rem 1.5rem; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem; }
+.page-card-header h5 { margin:0; font-weight:700; color:var(--text); font-size:1rem; }
+.page-card-body { padding:1.25rem 1.5rem; }
+
+/* TABLE */
+.data-table { width:100%; border-collapse:collapse; }
+.data-table thead tr { background:#f8fafc; }
+.data-table thead th { font-size:.78rem; font-weight:700; color:var(--gray); text-transform:uppercase; letter-spacing:.05em; padding:.65rem 1rem; border-bottom:1px solid var(--border); white-space:nowrap; }
+.data-table tbody td { padding:.7rem 1rem; font-size:.93rem; color:var(--text); border-bottom:1px solid #f8fafc; vertical-align:middle; }
+.data-table tbody tr:last-child td { border-bottom:none; }
+.data-table tbody tr:hover { background:#fafbfc; }
+
+/* BADGES */
+.badge-active    { background:#dcfce7; color:#15803d; border-radius:20px; padding:3px 10px; font-size:.8rem; font-weight:600; }
+.badge-exited    { background:#f1f5f9; color:#475569; border-radius:20px; padding:3px 10px; font-size:.8rem; font-weight:600; }
+.badge-pending   { background:#fef9c3; color:#92400e; border-radius:20px; padding:3px 10px; font-size:.8rem; font-weight:600; }
+.badge-confirmed { background:#dcfce7; color:#15803d; border-radius:20px; padding:3px 10px; font-size:.8rem; font-weight:600; }
+.badge-free      { background:#e0f2fe; color:#0369a1; border-radius:20px; padding:3px 10px; font-size:.8rem; font-weight:600; }
+
+/* PHOTO */
+.photo-thumb { width:52px; height:36px; object-fit:cover; border-radius:6px; cursor:pointer; border:2px solid #e2e8f0; transition:border-color .15s,transform .15s; display:block; }
+.photo-thumb:hover { border-color:var(--blue); transform:scale(1.08); }
+.no-photo { color:#cbd5e1; font-size:.75rem; }
+
+/* PAGINATION */
+.pag-bar { display:flex; align-items:center; justify-content:space-between; padding:.6rem 1rem; border-top:1px solid var(--border); font-size:.82rem; color:var(--gray); flex-wrap:wrap; gap:6px; }
+.pag-btns { display:flex; gap:3px; flex-wrap:wrap; }
+.pag-btn { border:1px solid var(--border); background:#fff; color:#475569; border-radius:7px; padding:3px 9px; font-size:.8rem; cursor:pointer; transition:background .12s; line-height:1.5; }
+.pag-btn:hover:not(:disabled) { background:#f1f5f9; }
+.pag-btn:disabled { opacity:.4; cursor:not-allowed; }
+.pag-btn.active { background:var(--blue); border-color:var(--blue); color:#fff; }
+
+/* BUTTONS */
+.btn-primary-sm { background:var(--blue); color:#fff; border:none; border-radius:9px; padding:.4rem 1rem; font-size:.88rem; font-weight:600; cursor:pointer; transition:background .15s; }
+.btn-primary-sm:hover { background:var(--blue-dark); }
+.btn-confirm { background:var(--green); color:#fff; border:none; border-radius:8px; padding:.3rem .75rem; font-size:.82rem; font-weight:600; cursor:pointer; transition:background .15s; }
+.btn-confirm:hover { background:#15803d; }
+.btn-outline-sm { background:transparent; border:1.5px solid var(--border); border-radius:9px; padding:.4rem .9rem; font-size:.88rem; font-weight:500; color:var(--gray); cursor:pointer; transition:all .15s; }
+.btn-outline-sm:hover { background:var(--bg); color:var(--text); }
+.btn-excel { background:#fff; color:#16a34a; border:1.5px solid #16a34a; border-radius:8px; padding:.35rem .85rem; font-size:.83rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:4px; transition:background .15s; white-space:nowrap; }
+.btn-excel:hover { background:#f0fdf4; }
+.hdr-actions { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+
+/* MONITOR */
+.monitor-live { display:flex; align-items:center; gap:8px; font-size:.82rem; color:var(--green); font-weight:600; }
+.monitor-live .dot { width:8px; height:8px; border-radius:50%; background:var(--green); animation:pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+.exit-alert { background:linear-gradient(135deg,#f0fdf4,#dcfce7); border:1.5px solid #86efac; border-radius:12px; padding:1rem 1.25rem; margin-bottom:.75rem; display:flex; align-items:center; gap:1rem; animation:slideIn .3s ease; flex-wrap:wrap; }
+@keyframes slideIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:none} }
+.exit-alert .plate { font-size:1.3rem; font-weight:800; color:var(--text); letter-spacing:.05em; }
+.exit-alert .amount { font-size:1.1rem; font-weight:700; color:var(--green); }
+.exit-alert .duration { font-size:.85rem; color:var(--gray); }
+
+/* UZ LICENSE PLATE — font */
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@700&display=swap');
+
+/* UZ LICENSE PLATE */
+.uz-plate {
+  display: inline-flex;
+  align-items: stretch;
+  border: 3px solid #111;
+  border-radius: 8px;
+  overflow: hidden;
+  font-family: 'Oswald', 'Arial Black', Arial, sans-serif;
+  font-weight: 700;
+  background: #fff;
+  vertical-align: middle;
+  box-shadow: 0 1px 4px rgba(0,0,0,.18);
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.uz-plate-region {
+  padding: 3px 7px;
+  background: #fff;
+  border-right: 3px solid #111;
+  color: #111;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: .02em;
+}
+.uz-plate-code {
+  padding: 3px 10px;
+  color: #111;
+  display: flex;
+  align-items: center;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.uz-plate-flag {
+  border-left: 3px solid #111;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+.uz-plate-flag-stripes {
+  display: flex;
+  flex-direction: column;
+  flex: 3;
+}
+.uz-plate-flag-blue  { flex: 5; background: #1B75BB; }
+.uz-plate-flag-white { flex: 1; background: #fff; }
+.uz-plate-flag-green { flex: 5; background: #1EB53A; }
+.uz-plate-uz {
+  flex: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Arial, sans-serif;
+  font-weight: 900;
+  color: #1B75BB;
+  background: #fff;
+  letter-spacing: 0;
+}
+/* sizes */
+.uz-plate--lg .uz-plate-region { font-size: 1.35rem; min-width: 48px; padding: 5px 12px; }
+.uz-plate--lg .uz-plate-code   { font-size: 2rem;    padding: 5px 16px; letter-spacing: .14em; width: 200px; justify-content: center; }
+.uz-plate--lg .uz-plate-flag   { min-width: 46px; }
+.uz-plate--lg .uz-plate-uz     { font-size: .75rem; }
+
+.uz-plate--md .uz-plate-region { font-size: .95rem;  min-width: 34px; padding: 3px 8px; }
+.uz-plate--md .uz-plate-code   { font-size: 1.3rem;  padding: 3px 11px; width: 132px; justify-content: center; }
+.uz-plate--md .uz-plate-flag   { min-width: 32px; }
+.uz-plate--md .uz-plate-uz     { font-size: .6rem; }
+
+.uz-plate--sm .uz-plate-region { font-size: .75rem;  min-width: 24px; padding: 2px 6px; }
+.uz-plate--sm .uz-plate-code   { font-size: .9rem;   padding: 2px 8px; letter-spacing: .1em; width: 96px; justify-content: center; }
+.uz-plate--sm .uz-plate-flag   { min-width: 24px; }
+.uz-plate--sm .uz-plate-uz     { font-size: .5rem; }
+
+/* FILTERS */
+.filter-row { display:flex; gap:.5rem; flex-wrap:wrap; align-items:flex-end; }
+.filter-row .form-control,.filter-row .form-select { border-radius:9px; border:1.5px solid var(--border); font-size:.88rem; padding:.4rem .75rem; }
+.filter-row .form-control:focus,.filter-row .form-select:focus { border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.1); outline:none; }
+
+/* TARIFF */
+.tariff-table { width:100%; border-collapse:collapse; }
+.tariff-table thead tr { background:#f8fafc; }
+.tariff-table thead th { font-size:.78rem; font-weight:700; color:var(--gray); text-transform:uppercase; letter-spacing:.05em; padding:.65rem 1rem; border-bottom:1px solid var(--border); }
+.tariff-table tbody td { padding:.75rem 1rem; font-size:.93rem; color:var(--text); border-bottom:1px solid #f8fafc; vertical-align:middle; }
+.tariff-table tbody tr:last-child td { border-bottom:none; }
+.label-badge { background:#eff6ff; color:var(--blue); border-radius:6px; padding:2px 10px; font-size:.83rem; font-weight:500; }
+.price-cell { font-weight:700; color:var(--blue); }
+.btn-edit-sm { border:1.5px solid var(--blue); color:var(--blue); background:transparent; border-radius:8px; padding:.25rem .65rem; font-size:.82rem; font-weight:500; cursor:pointer; margin-right:4px; transition:all .15s; }
+.btn-edit-sm:hover { background:var(--blue); color:#fff; }
+.btn-del-sm { border:1.5px solid var(--red); color:var(--red); background:transparent; border-radius:8px; padding:.25rem .65rem; font-size:.82rem; font-weight:500; cursor:pointer; transition:all .15s; }
+.btn-del-sm:hover { background:var(--red); color:#fff; }
+.btn-pay-sm { border:1.5px solid #16a34a; color:#16a34a; background:transparent; border-radius:8px; padding:.25rem .65rem; font-size:.82rem; font-weight:600; cursor:pointer; transition:all .15s; white-space:nowrap; }
+.btn-pay-sm:hover { background:#16a34a; color:#fff; }
+
+/* MODAL */
+.modal-content { border-radius:16px; border:none; box-shadow:0 8px 32px rgba(0,0,0,.12); }
+.modal-header { border-bottom:1px solid var(--border); padding:1.1rem 1.5rem .9rem; }
+.modal-title { font-weight:700; color:var(--text); font-size:1.05rem; }
+.modal-footer { border-top:1px solid var(--border); }
+.form-label { font-size:.85rem; font-weight:600; color:#374151; margin-bottom:.25rem; }
+.form-control { border-radius:9px; border:1.5px solid var(--border); font-size:.93rem; }
+.form-control:focus { border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.1); outline:none; }
+
+/* EMPTY */
+.empty-msg { text-align:center; padding:3rem 1rem; color:var(--text-muted); }
+.empty-msg i { font-size:2.5rem; display:block; margin-bottom:.5rem; }
+
+/* VIP */
+.vip-add-form { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; background:#fefce8; border:1.5px solid #fde68a; border-radius:10px; padding:.75rem 1rem; margin-bottom:1rem; }
+.vip-plate { background:#fef9c3; color:#92400e; border:1.5px solid #fde68a; border-radius:7px; padding:3px 12px; font-weight:700; font-size:1rem; letter-spacing:.05em; }
+.vip-note { font-weight:500; color:#78350f; }
+
+/* EXIT OVERLAY MODAL */
+.exit-overlay-bg { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:10001; display:flex; align-items:center; justify-content:center; padding:16px; }
+.exit-overlay-card { background:#fff; border-radius:22px; box-shadow:0 24px 80px rgba(0,0,0,.35); width:100%; max-width:520px; overflow:hidden; animation:exitPop .3s cubic-bezier(.4,0,.2,1); }
+@keyframes exitPop { from{opacity:0;transform:scale(.88)} to{opacity:1;transform:none} }
+.eov-header { background:linear-gradient(135deg,#16a34a,#15803d); color:#fff; padding:1.4rem 1.6rem 1.2rem; display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; }
+.eov-label { font-size:.82rem; opacity:.8; font-weight:600; letter-spacing:.04em; margin-bottom:.4rem; display:flex; align-items:center; gap:.4rem; }
+.eov-plate { display:inline-block; line-height:1.2; }
+.eov-queue { font-size:.78rem; opacity:.7; margin-top:.4rem; }
+.eov-close-btn { background:rgba(255,255,255,.2); border:none; color:#fff; border-radius:10px; width:34px; height:34px; cursor:pointer; font-size:1rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:background .15s; }
+.eov-close-btn:hover { background:rgba(255,255,255,.35); }
+.eov-body { padding:1.5rem 1.6rem 1.6rem; }
+.eov-photo { width:100%; max-height:180px; object-fit:cover; border-radius:12px; margin-bottom:1.25rem; display:block; }
+.eov-meta { display:grid; grid-template-columns:1fr 1fr; gap:.85rem; margin-bottom:1.4rem; }
+.eov-meta-item { background:#f8fafc; border-radius:12px; padding:.85rem 1rem; text-align:center; }
+.eov-meta-lbl { font-size:.72rem; color:#94a3b8; font-weight:700; text-transform:uppercase; letter-spacing:.05em; margin-bottom:.3rem; }
+.eov-meta-val { font-size:1.25rem; font-weight:800; color:#1e293b; line-height:1.1; }
+.eov-meta-val.green { color:#16a34a; font-size:1.5rem; }
+.eov-actions { display:flex; gap:.75rem; }
+.eov-btn-confirm { flex:1; background:#16a34a; color:#fff; border:none; border-radius:14px; padding:1rem; font-size:1rem; font-weight:700; cursor:pointer; transition:background .15s; display:flex; align-items:center; justify-content:center; gap:.5rem; }
+.eov-btn-confirm:hover:not(:disabled) { background:#15803d; }
+.eov-btn-confirm:disabled { opacity:.6; cursor:default; }
+.eov-btn-imtiyoz { background:#fefce8; color:#92400e; border:1.5px solid #fde68a; border-radius:14px; padding:1rem 1.1rem; font-size:.93rem; font-weight:600; cursor:pointer; transition:all .15s; white-space:nowrap; display:flex; align-items:center; gap:.4rem; }
+.eov-btn-imtiyoz:hover { background:#fef9c3; }
+.eov-payment-btns {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+}
+.eov-btn-cash, .eov-btn-card {
+  flex: 1;
+  padding: .6rem 1rem;
+  border: none;
+  border-radius: 10px;
+  font-size: .95rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: opacity .15s;
+}
+.eov-btn-cash { background: #22c55e; color: #fff; }
+.eov-btn-card { background: #3b82f6; color: #fff; }
+.eov-btn-cash:disabled, .eov-btn-card:disabled { opacity: .5; cursor: not-allowed; }
+
+/* LANG SWITCHER */
+.lang-switcher { display:flex; gap:3px; }
+.lang-btn { border:1.5px solid var(--border); background:#fff; color:var(--gray); border-radius:7px; padding:3px 11px; font-size:.8rem; font-weight:700; cursor:pointer; transition:all .12s; line-height:1.5; }
+.lang-btn.active { background:var(--blue); border-color:var(--blue); color:#fff; }
+.lang-btn:hover:not(.active) { background:var(--bg); color:var(--text); }
+
+/* BLACKLIST */
+.blacklist-badge { background:#fef2f2; border:1.5px solid #fca5a5; color:#dc2626; border-radius:8px; padding:4px 12px; font-size:.82rem; font-weight:800; display:inline-flex; align-items:center; gap:5px; letter-spacing:.04em; }
+.badge-blacklist { background:#fee2e2; color:#dc2626; border-radius:20px; padding:3px 10px; font-size:.8rem; font-weight:700; }
+.badge-repeat { background:#fff7ed; color:#ea580c; border-radius:20px; padding:3px 10px; font-size:.8rem; font-weight:700; }
+.eov-blacklist-alert { background:#fef2f2; border:2px solid #f87171; border-radius:12px; padding:.65rem 1rem; margin-bottom:1rem; display:flex; align-items:center; gap:.5rem; color:#dc2626; font-weight:700; font-size:.95rem; }
+.row-bl td { background:#fff1f1 !important; }
+.row-bl:hover td { background:#fee2e2 !important; }
+.btn-bl-sm { background:transparent; border:1.5px solid #dc2626; color:#dc2626; border-radius:7px; padding:.2rem .5rem; font-size:.78rem; font-weight:600; cursor:pointer; white-space:nowrap; transition:all .15s; line-height:1.5; }
+.btn-bl-sm:hover { background:#fef2f2; }
+.eov-btn-bl { background:#fef2f2; color:#dc2626; border:1.5px solid #fca5a5; border-radius:14px; padding:1rem 1.1rem; font-size:.93rem; font-weight:600; cursor:pointer; transition:all .15s; white-space:nowrap; display:flex; align-items:center; gap:.4rem; }
+.eov-btn-bl:hover { background:#fee2e2; }
+
+/* SETTINGS */
+.settings-row { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1rem; }
+@media(max-width:600px){ .settings-row { grid-template-columns:1fr; } }
+.settings-label { font-size:.85rem; font-weight:600; color:#374151; margin-bottom:.3rem; }
+.stat-card .extra { font-size:.72rem; color:var(--red); font-weight:600; margin-top:2px; }
+
+/* REPORT */
+.report-total { background:linear-gradient(135deg,#eff6ff,#dbeafe); border-radius:12px; padding:1.25rem 1.5rem; display:flex; align-items:center; justify-content:space-between; margin-bottom:1.25rem; flex-wrap:wrap; gap:.5rem; }
+.report-total .lbl { font-size:.88rem; color:#3b82f6; font-weight:600; }
+.report-total .val { font-size:2rem; font-weight:800; color:var(--blue); }
+
+/* PHOTO MODAL */
+.photo-overlay { position:fixed; inset:0; background:rgba(0,0,0,.8); display:flex; align-items:center; justify-content:center; z-index:10000; padding:16px; }
+.photo-box { background:#fff; border-radius:16px; overflow:hidden; max-width:92vw; max-height:92vh; display:flex; flex-direction:column; box-shadow:0 20px 60px rgba(0,0,0,.5); }
+.photo-box-header { padding:10px 16px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+.photo-box-title { font-weight:700; color:var(--text); font-size:.95rem; }
+.photo-box-close { border:none; background:#f1f5f9; color:#475569; border-radius:8px; width:30px; height:30px; cursor:pointer; font-size:1rem; display:flex; align-items:center; justify-content:center; transition:background .12s; }
+.photo-box-close:hover { background:#e2e8f0; }
+.photo-tabs { display:flex; gap:6px; padding:8px 16px 4px; }
+.photo-tab { border:1.5px solid var(--border); background:#fff; color:#475569; border-radius:7px; padding:3px 14px; font-size:.8rem; font-weight:600; cursor:pointer; transition:all .12s; }
+.photo-tab.active { background:var(--blue); border-color:var(--blue); color:#fff; }
+.photo-tab:disabled { opacity:.4; cursor:not-allowed; }
+.photo-box-img { overflow:auto; display:flex; align-items:center; justify-content:center; padding:12px; }
+.photo-box-img img { max-width:100%; max-height:78vh; border-radius:8px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<iframe id="receipt-frame" style="position:fixed;left:-9999px;top:0;width:58mm;height:1px;border:none;" tabindex="-1"></iframe>
+<div id="ownerApp">
+
+<!-- EXIT OVERLAY -->
+<div class="exit-overlay-bg" v-if="exitModal">
+  <div class="exit-overlay-card">
+    <div class="eov-header">
+      <div>
+        <div class="eov-label"><i class="bi bi-box-arrow-right"></i>[[ t('eov_title') ]]</div>
+        <div class="eov-plate" v-html="renderPlate(exitModal.nomer,'lg')"></div>
+        <div class="eov-queue" v-if="exitQueue.length>1">[[ t('eov_queue_pre') ]] [[ exitQueue.length-1 ]] [[ t('eov_queue_post') ]]</div>
+      </div>
+      <button class="eov-close-btn" @click="dismissExitModal">✕</button>
+    </div>
+    <div class="eov-body">
+      <div v-if="exitModal.is_blacklisted" class="eov-blacklist-alert">
+        <i class="bi bi-exclamation-octagon-fill"></i> [[ t('bl_alert') ]]
+      </div>
+      <img v-if="exitModal.exit_image_path||exitModal.entry_image_path"
+           :src="murl(exitModal.exit_image_path||exitModal.entry_image_path)"
+           class="eov-photo" />
+      <div class="eov-meta">
+        <div class="eov-meta-item">
+          <div class="eov-meta-lbl">[[ t('eov_duration_lbl') ]]</div>
+          <div class="eov-meta-val">[[ elapsedB(exitModal.entry_time, exitModal.exit_time) ]]</div>
+        </div>
+        <div class="eov-meta-item">
+          <div class="eov-meta-lbl">[[ t('eov_amount_lbl') ]]</div>
+          <div class="eov-meta-val green">[[ fmtAmt(exitModal.calculated_amount||exitModal.current_amount) ]]</div>
+        </div>
+        <div class="eov-meta-item">
+          <div class="eov-meta-lbl">[[ t('eov_entry_lbl') ]]</div>
+          <div class="eov-meta-val" style="font-size:1rem;">[[ fdt(exitModal.entry_time) ]]</div>
+        </div>
+        <div class="eov-meta-item">
+          <div class="eov-meta-lbl">[[ t('eov_exit_lbl') ]]</div>
+          <div class="eov-meta-val" style="font-size:1rem;">[[ fdt(exitModal.exit_time) ]]</div>
+        </div>
+      </div>
+      <div class="eov-actions">
+        <button class="eov-btn-imtiyoz" @click="imtiyozExit(exitModal)" v-if="!exitModal._handling">
+          <i class="bi bi-award"></i>[[ t('btn_skip') ]]
+        </button>
+        <button class="eov-btn-bl" @click="blacklistAndFree(exitModal)" v-if="!exitModal._handling && !exitModal.is_blacklisted">
+          <i class="bi bi-slash-circle"></i>[[ t('btn_bl_free') ]]
+        </button>
+        <button class="eov-btn-confirm" @click="confirmExitModal" :disabled="exitModal._handling">
+          <i class="bi bi-check2-circle"></i>
+          <span>[[ t('btn_confirm') + (settingsForm.exit_manual_close ? '' : ' (' + exitCountdown + ')') ]]</span>
+        </button>
+      </div>
+      <div class="eov-payment-btns" v-if="settingsForm.print_receipt && !exitModal._handling && parseFloat(exitModal.calculated_amount||exitModal.current_amount||0)>0">
+        <button class="eov-btn-cash" @click="confirmWithPaymentType('CASH')">
+          <i class="bi bi-cash-coin"></i> [[ t('btn_cash') ]]
+        </button>
+        <button class="eov-btn-card" @click="confirmWithPaymentType('CARD')">
+          <i class="bi bi-credit-card"></i> [[ t('btn_card') ]]
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container py-4">
+
+  <!-- TOP -->
+  <div class="d-flex justify-content-between mb-2 gap-2 align-items-center">
+    <div class="parking-title-bar" v-if="parkingName">
+      <span class="parking-title-icon">🅿</span>
+      <span class="parking-title-text">[[ parkingName ]]</span>
+    </div>
+    <div v-else class="parking-title-bar parking-title-skeleton"></div>
+    <div class="d-flex gap-2 align-items-center">
+      <div class="lang-switcher">
+        <button class="lang-btn" :class="{active:lang==='ru'}" @click="setLang('ru')">RU</button>
+        <button class="lang-btn" :class="{active:lang==='uz'}" @click="setLang('uz')">UZ</button>
+      </div>
+      <button class="btn-outline-sm" @click="logout"><i class="bi bi-box-arrow-right me-1"></i>[[ t('logout') ]]</button>
+    </div>
+  </div>
+
+  <!-- MOBILE MENU TOGGLE -->
+  <button class="nav-toggle-bar" @click="navOpen=!navOpen">
+    <span class="ntb-left">
+      <i :class="currentTabIcon"></i>
+      [[ currentTabLabel ]]
+      <span class="badge-count" v-if="(tab==='monitor'||tab==='dashboard')&&activeCount>0" style="background:#e2e8f0;color:#64748b;">[[ activeCount ]]</span>
+      <span class="badge-count" v-if="tab==='blacklist'&&blacklistCount>0" style="background:#e2e8f0;color:#64748b;">[[ blacklistCount ]]</span>
+      <span class="badge-count" v-if="tab==='subs'&&subsExpiring.length>0" style="background:#e2e8f0;color:#64748b;">[[ subsExpiring.length ]]</span>
+    </span>
+    <i class="bi ntb-chevron" :class="navOpen?'bi-chevron-up open':'bi-chevron-down'"></i>
+  </button>
+
+  <!-- TABS -->
+  <nav class="owner-nav" :class="{'nav-open':navOpen}">
+    <button class="nav-btn" :class="{active:tab==='dashboard'}" @click="tab='dashboard'">
+      <i class="bi bi-speedometer2"></i> [[ t('nav_dashboard') ]]
+    </button>
+    <button class="nav-btn" :class="{active:tab==='monitor'}" @click="tab='monitor';startMonitor()">
+      <i class="bi bi-display"></i> [[ t('nav_monitor') ]]
+      <span class="badge-count" v-if="activeCount>0">[[ activeCount ]]</span>
+    </button>
+    <button class="nav-btn" :class="{active:tab==='entries'}" @click="tab='entries';fetchEntries()">
+      <i class="bi bi-box-arrow-in-right"></i> [[ t('nav_entries') ]]
+    </button>
+    <button class="nav-btn" :class="{active:tab==='exits'}" @click="tab='exits';fetchExits()">
+      <i class="bi bi-box-arrow-right"></i> [[ t('nav_exits') ]]
+    </button>
+    <button class="nav-btn" :class="{active:tab==='report'}" @click="tab='report';fetchReport()">
+      <i class="bi bi-bar-chart-line"></i> [[ t('nav_report') ]]
+    </button>
+    <button class="nav-btn" :class="{active:tab==='tariffs'}" @click="tab='tariffs';fetchTariffs()">
+      <i class="bi bi-clock-history"></i> [[ t('nav_tariffs') ]]
+    </button>
+    <button class="nav-btn" :class="{active:tab==='vip'}" @click="tab='vip';fetchVip()">
+      <i class="bi bi-star-fill"></i> [[ t('nav_vip') ]]
+    </button>
+    <button class="nav-btn" :class="{active:tab==='blacklist'}" @click="tab='blacklist';fetchBlacklist()">
+      <i class="bi bi-exclamation-octagon-fill"></i> [[ t('nav_blacklist') ]]
+      <span class="badge-count" v-if="blacklistCount>0">[[ blacklistCount ]]</span>
+    </button>
+    <button class="nav-btn" :class="{active:tab==='subs'}" @click="tab='subs';fetchSubs();fetchSubsExpiring()">
+      <i class="bi bi-person-badge-fill"></i> [[ t('nav_subs') ]]
+      <span class="badge-count" v-if="subsExpiring.length>0">[[ subsExpiring.length ]]</span>
+    </button>
+    <button class="nav-btn" :class="{active:tab==='settings'}" @click="tab='settings';fetchSettings()">
+      <i class="bi bi-gear-fill"></i> [[ t('nav_settings') ]]
+    </button>
+  </nav>
+
+  <!-- ===== ДАШБОРД ===== -->
+  <div v-show="tab==='dashboard'">
+    <div class="stat-cards">
+      <div class="stat-card">
+        <div class="icon blue"><i class="bi bi-p-circle-fill"></i></div>
+        <div>
+          <div class="val">[[ activeCount ]]</div>
+          <div class="lbl">[[ t('stat_active') ]]</div>
+          <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;">
+            <span v-if="blacklistOnParking>0" style="background:#fee2e2;color:#dc2626;border-radius:20px;padding:2px 8px;font-size:.75rem;font-weight:700;display:inline-flex;align-items:center;gap:4px;"><i class="bi bi-slash-circle-fill"></i>[[ blacklistOnParking ]] [[ t('bl_abbr') ]]</span>
+            <span v-if="offHoursCars>0" style="background:#fef9c3;color:#92400e;border-radius:20px;padding:2px 8px;font-size:.75rem;font-weight:600;display:inline-flex;align-items:center;gap:4px;"><i class="bi bi-moon-fill"></i>[[ offHoursCars ]] [[ t('stat_off_hours') ]]</span>
+          </div>
+        </div>
+      </div>
+      <div class="stat-card"><div class="icon green"><i class="bi bi-box-arrow-in-right"></i></div><div><div class="val">[[ todayEntries ]]</div><div class="lbl">[[ t('stat_entries') ]]</div></div></div>
+      <div class="stat-card"><div class="icon orange"><i class="bi bi-box-arrow-right"></i></div><div><div class="val">[[ todayExits ]]</div><div class="lbl">[[ t('stat_exits') ]]</div></div></div>
+      <div class="stat-card"><div class="icon purple"><i class="bi bi-cash-coin"></i></div><div><div class="val">[[ fmt(todayRevenue) ]]</div><div class="lbl">[[ t('stat_revenue') ]]</div></div></div>
+    </div>
+    <div class="page-card">
+      <div class="page-card-header">
+        <h5><i class="bi bi-car-front me-2 text-primary"></i>[[ t('dash_cars_title') ]]</h5>
+        <div class="hdr-actions">
+          <button class="btn-excel" @click="exportXlsx(activeSessions,'dashboard',t('dash_cars_title'))"><i class="bi bi-file-earmark-excel"></i> Excel</button>
+          <button class="btn-outline-sm" @click="fetchDashboard"><i class="bi bi-arrow-clockwise me-1"></i>[[ t('btn_refresh') ]]</button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <div v-if="loadingDash" class="empty-msg"><div class="spinner-border text-primary" style="width:2rem;height:2rem;"></div></div>
+        <div v-else-if="dashSessions.length===0" class="empty-msg"><i class="bi bi-inbox"></i>[[ t('no_active_cars') ]]</div>
+        <table v-else class="data-table">
+          <thead><tr><th>#</th><th>[[ t('th_photo') ]]</th><th>[[ t('th_plate') ]]</th><th>[[ t('th_entry_time') ]]</th><th>[[ t('th_exit_time') ]]</th><th>[[ t('th_duration') ]]</th><th>[[ t('th_status') ]]</th><th>[[ t('th_amount') ]]</th><th>[[ t('th_payment') ]]</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="(s,i) in dashPaged" :key="s.id" :class="{'row-bl': s.is_blacklisted}">
+              <td>[[ (dashPage-1)*PS + i+1 ]]</td>
+              <td><img v-if="s.entry_image_path" :src="murl(s.entry_image_path)" class="photo-thumb" @click="openPhoto(s,'entry')" /><span v-else class="no-photo"><i class="bi bi-image"></i></span></td>
+              <td>
+                <span v-html="renderPlate(s.nomer,'sm')"></span>
+                <span v-if="s.is_blacklisted" class="badge-blacklist ms-1"><i class="bi bi-exclamation-triangle-fill"></i> [[ t('bl_abbr') ]]</span>
+                <span v-if="s.is_repeat" class="badge-repeat ms-1"><i class="bi bi-arrow-repeat"></i> Повтор</span>
+                <span v-if="s.is_abonent" class="ms-1" style="background:#f5f3ff;color:#7c3aed;border-radius:20px;padding:2px 8px;font-size:.75rem;font-weight:700;"><i class="bi bi-person-badge"></i> Абонент</span>
+                <span v-else-if="s.is_vip" class="ms-1" style="color:#d97706;font-size:.8rem;">★ VIP<span v-if="vipNote(s)" class="vip-note"> — [[ vipNote(s) ]]</span></span>
+              </td>
+              <td>[[ fdt(s.entry_time) ]]</td>
+              <td>[[ s.exit_time ? fdt(s.exit_time) : '—' ]]</td>
+              <td>[[ s.exit_time ? elapsedB(s.entry_time,s.exit_time) : elapsed(s.entry_time) ]]</td>
+              <td><span :class="s.status==='ACTIVE'?'badge-active':'badge-exited'">[[ s.status==='ACTIVE' ? t('status_active') : t('status_exited') ]]</span></td>
+              <td class="price-cell">[[ fmtAmt(s.calculated_amount??s.current_amount) ]]</td>
+              <td>
+                <span v-if="(s.calculated_amount??s.current_amount)==0" class="badge-free">[[ t('badge_free') ]]</span>
+                <span v-else class="badge-confirmed">[[ t('badge_paid') ]]</span>
+              </td>
+              <td><button v-if="!s.is_blacklisted" class="btn-bl-sm" @click="addToBlacklist(s)" :title="t('btn_add_bl')"><i class="bi bi-slash-circle"></i></button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pag-bar" v-if="dashSessions.length>PS">
+        <span>[[ t('pag_showing') ]] [[ (dashPage-1)*PS+1 ]]–[[ Math.min(dashPage*PS,dashSessions.length) ]] [[ t('pag_of') ]] [[ dashSessions.length ]]</span>
+        <div class="pag-btns">
+          <button class="pag-btn" :disabled="dashPage===1" @click="dashPage--">‹</button>
+          <button v-for="p in dashPages" :key="p" class="pag-btn" :class="{active:p===dashPage}" @click="dashPage=p">[[ p ]]</button>
+          <button class="pag-btn" :disabled="dashPage===dashPages" @click="dashPage++">›</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== МОНИТОРИНГ ===== -->
+  <div v-show="tab==='monitor'">
+    <div class="page-card mb-3">
+      <div class="page-card-header">
+        <h5><i class="bi bi-display me-2 text-success"></i>[[ t('mon_exits_title') ]]</h5>
+        <div class="monitor-live"><div class="dot"></div>[[ t('mon_live') ]]</div>
+      </div>
+      <div class="page-card-body">
+        <div v-if="recentExits.length===0" class="empty-msg" style="padding:2rem;"><i class="bi bi-inbox"></i>[[ t('no_recent_exits') ]]</div>
+        <div v-for="s in recentExits" :key="s.id" class="exit-alert">
+          <div>
+            <img v-if="s.exit_image_path||s.entry_image_path" :src="murl(s.exit_image_path||s.entry_image_path)" class="photo-thumb" style="width:64px;height:44px;" @click="openPhoto(s,'exit')" />
+          </div>
+          <div class="plate" v-html="renderPlate(s.nomer,'md')"></div>
+          <div>
+            <div class="amount">[[ fmtAmt(s.calculated_amount||s.current_amount) ]]</div>
+            <div class="duration">[[ t('dur_label') ]]: [[ elapsedB(s.entry_time,s.exit_time) ]] · [[ t('exit_label') ]]: [[ fdt(s.exit_time) ]]</div>
+          </div>
+          <div class="ms-auto" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;">
+            <span v-if="(s.calculated_amount??s.current_amount)==0" class="badge-free"><i class="bi bi-check-circle me-1"></i>[[ t('badge_free') ]]</span>
+            <span v-else class="badge-confirmed"><i class="bi bi-check-circle me-1"></i>[[ t('badge_paid') ]]</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="page-card">
+      <div class="page-card-header">
+        <h5><i class="bi bi-p-circle me-2 text-primary"></i>[[ t('mon_active_title') ]] ([[ activeCount ]])</h5>
+        <button class="btn-excel" @click="exportXlsx(activeSessions,'active',t('mon_active_title'))"><i class="bi bi-file-earmark-excel"></i> Excel</button>
+      </div>
+      <div class="table-responsive">
+        <div v-if="activeSessions.length===0" class="empty-msg"><i class="bi bi-inbox"></i>[[ t('no_parking') ]]</div>
+        <table v-else class="data-table">
+          <thead><tr><th>#</th><th>[[ t('th_photo') ]]</th><th>[[ t('th_plate') ]]</th><th>[[ t('th_entry_time') ]]</th><th>[[ t('th_exit_time') ]]</th><th>[[ t('th_duration') ]]</th><th>[[ t('th_status') ]]</th><th>[[ t('th_amount') ]]</th><th>[[ t('th_payment') ]]</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="(s,i) in monPaged" :key="s.id" :class="{'row-bl': s.is_blacklisted}">
+              <td>[[ (monPage-1)*PS+i+1 ]]</td>
+              <td><img v-if="s.entry_image_path" :src="murl(s.entry_image_path)" class="photo-thumb" @click="openPhoto(s,'entry')" /><span v-else class="no-photo"><i class="bi bi-image"></i></span></td>
+              <td>
+                <span v-html="renderPlate(s.nomer,'sm')"></span>
+                <span v-if="s.is_blacklisted" class="badge-blacklist ms-1"><i class="bi bi-exclamation-triangle-fill"></i> [[ t('bl_abbr') ]]</span>
+                <span v-if="s.is_repeat" class="badge-repeat ms-1"><i class="bi bi-arrow-repeat"></i> Повтор</span>
+                <span v-if="s.is_abonent" class="ms-1" style="background:#f5f3ff;color:#7c3aed;border-radius:20px;padding:2px 8px;font-size:.75rem;font-weight:700;"><i class="bi bi-person-badge"></i> Абонент</span>
+                <span v-else-if="s.is_vip" class="ms-1" style="color:#d97706;font-size:.8rem;">★ VIP<span v-if="vipNote(s)" class="vip-note"> — [[ vipNote(s) ]]</span></span>
+              </td>
+              <td>[[ fdt(s.entry_time) ]]</td>
+              <td>[[ s.exit_time ? fdt(s.exit_time) : '—' ]]</td>
+              <td>[[ elapsed(s.entry_time) ]]</td>
+              <td><span class="badge-active">[[ t('status_active') ]]</span></td>
+              <td class="price-cell">[[ fmtAmt(s.current_amount) ]]</td>
+              <td><span class="badge-pending">[[ t('badge_wait') ]]</span></td>
+              <td><button v-if="!s.is_blacklisted" class="btn-bl-sm" @click="addToBlacklist(s)" :title="t('btn_add_bl')"><i class="bi bi-slash-circle"></i></button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pag-bar" v-if="activeSessions.length>PS">
+        <span>[[ t('pag_showing') ]] [[ (monPage-1)*PS+1 ]]–[[ Math.min(monPage*PS,activeSessions.length) ]] [[ t('pag_of') ]] [[ activeSessions.length ]]</span>
+        <div class="pag-btns">
+          <button class="pag-btn" :disabled="monPage===1" @click="monPage--">‹</button>
+          <button v-for="p in monPages" :key="p" class="pag-btn" :class="{active:p===monPage}" @click="monPage=p">[[ p ]]</button>
+          <button class="pag-btn" :disabled="monPage===monPages" @click="monPage++">›</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ВЪЕЗДЫ ===== -->
+  <div v-show="tab==='entries'">
+    <div class="page-card">
+      <div class="page-card-header">
+        <h5><i class="bi bi-box-arrow-in-right me-2 text-success"></i>[[ t('nav_entries') ]]</h5>
+        <div class="hdr-actions">
+          <div class="filter-row">
+            <input type="date" class="form-control" v-model="entryFilter.start" style="width:140px">
+            <input type="date" class="form-control" v-model="entryFilter.end" style="width:140px">
+            <input type="text" class="form-control" v-model="entryFilter.nomer" :placeholder="t('ph_plate')" style="width:150px">
+            <button class="btn-primary-sm" @click="fetchEntries">[[ t('btn_search') ]]</button>
+          </div>
+          <button class="btn-excel" @click="exportXlsx(entries,'entries',t('nav_entries'))"><i class="bi bi-file-earmark-excel"></i> Excel</button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <div v-if="loadingEntries" class="empty-msg"><div class="spinner-border text-primary" style="width:2rem;height:2rem;"></div></div>
+        <div v-else-if="entries.length===0" class="empty-msg"><i class="bi bi-inbox"></i>[[ t('no_data') ]]</div>
+        <table v-else class="data-table">
+          <thead><tr><th>#</th><th>[[ t('th_entry_photo') ]]</th><th>[[ t('th_plate') ]]</th><th>[[ t('th_status') ]]</th><th>[[ t('th_entry_time') ]]</th><th>[[ t('th_device') ]]</th></tr></thead>
+          <tbody>
+            <tr v-for="(s,i) in entPaged" :key="s.id">
+              <td>[[ (entPage-1)*PS+i+1 ]]</td>
+              <td><img v-if="s.entry_image_path" :src="murl(s.entry_image_path)" class="photo-thumb" @click="openPhoto(s,'entry')" /><span v-else class="no-photo"><i class="bi bi-image"></i></span></td>
+              <td>
+                <span v-html="renderPlate(s.nomer,'sm')"></span>
+                <span v-if="s.is_repeat" class="badge-repeat ms-1"><i class="bi bi-arrow-repeat"></i> Повтор</span>
+                <span v-if="s.is_abonent" class="ms-1" style="background:#f5f3ff;color:#7c3aed;border-radius:20px;padding:2px 8px;font-size:.75rem;font-weight:700;"><i class="bi bi-person-badge"></i> Абонент</span>
+                <span v-else-if="s.is_vip" class="ms-1" style="color:#d97706;font-size:.8rem;">★ VIP<span v-if="vipNote(s)" class="vip-note"> — [[ vipNote(s) ]]</span></span>
+              </td>
+              <td><span :class="s.status==='ACTIVE'?'badge-active':'badge-exited'">[[ s.status==='ACTIVE' ? t('status_active') : t('status_exited') ]]</span></td>
+              <td>[[ fdt(s.entry_time) ]]</td>
+              <td class="text-muted">[[ s.entry_device_serial||'—' ]]</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pag-bar" v-if="entries.length>PS">
+        <span>[[ t('pag_showing') ]] [[ (entPage-1)*PS+1 ]]–[[ Math.min(entPage*PS,entries.length) ]] [[ t('pag_of') ]] [[ entries.length ]]</span>
+        <div class="pag-btns">
+          <button class="pag-btn" :disabled="entPage===1" @click="entPage--">‹</button>
+          <button v-for="p in entPages" :key="p" class="pag-btn" :class="{active:p===entPage}" @click="entPage=p">[[ p ]]</button>
+          <button class="pag-btn" :disabled="entPage===entPages" @click="entPage++">›</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ВЫЕЗДЫ ===== -->
+  <div v-show="tab==='exits'">
+    <div class="page-card">
+      <div class="page-card-header">
+        <h5><i class="bi bi-box-arrow-right me-2 text-warning"></i>[[ t('nav_exits') ]]</h5>
+        <div class="hdr-actions">
+          <div class="filter-row">
+            <input type="date" class="form-control" v-model="exitFilter.start" style="width:140px">
+            <input type="date" class="form-control" v-model="exitFilter.end" style="width:140px">
+            <input type="text" class="form-control" v-model="exitFilter.nomer" :placeholder="t('ph_plate')" style="width:150px">
+            <button class="btn-primary-sm" @click="fetchExits">[[ t('btn_search') ]]</button>
+          </div>
+          <button class="btn-excel" @click="exportXlsx(exits,'exits',t('nav_exits'))"><i class="bi bi-file-earmark-excel"></i> Excel</button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <div v-if="loadingExits" class="empty-msg"><div class="spinner-border text-primary" style="width:2rem;height:2rem;"></div></div>
+        <div v-else-if="exits.length===0" class="empty-msg"><i class="bi bi-inbox"></i>[[ t('no_data') ]]</div>
+        <table v-else class="data-table">
+          <thead><tr><th>#</th><th>[[ t('th_photo') ]]</th><th>[[ t('th_plate') ]]</th><th>[[ t('th_entry_time') ]]</th><th>[[ t('th_exit_time') ]]</th><th>[[ t('th_duration') ]]</th><th>[[ t('th_amount') ]]</th><th>[[ t('th_payment') ]]</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="(s,i) in extPaged" :key="s.id" :class="{'row-bl': s.is_blacklisted}">
+              <td>[[ (extPage-1)*PS+i+1 ]]</td>
+              <td>
+                <img v-if="s.exit_image_path"
+                     :src="murl(s.exit_image_path)"
+                     class="photo-thumb" @click="openPhoto(s,'exit')" />
+                <span v-else class="no-photo"><i class="bi bi-image"></i></span>
+              </td>
+              <td>
+                <span v-html="renderPlate(s.nomer,'sm')"></span>
+                <span v-if="s.is_blacklisted" class="badge-blacklist ms-1"><i class="bi bi-exclamation-triangle-fill"></i> [[ t('bl_abbr') ]]</span>
+                <span v-if="s.is_repeat" class="badge-repeat ms-1"><i class="bi bi-arrow-repeat"></i> Повтор</span>
+                <span v-if="s.is_abonent" class="ms-1" style="background:#f5f3ff;color:#7c3aed;border-radius:20px;padding:2px 8px;font-size:.75rem;font-weight:700;"><i class="bi bi-person-badge"></i> Абонент</span>
+                <span v-else-if="s.is_vip" class="ms-1" style="color:#d97706;font-size:.8rem;">★ VIP<span v-if="vipNote(s)" class="vip-note"> — [[ vipNote(s) ]]</span></span>
+              </td>
+              <td>[[ fdt(s.entry_time) ]]</td>
+              <td>[[ fdt(s.exit_time) ]]</td>
+              <td>[[ elapsedB(s.entry_time,s.exit_time) ]]</td>
+              <td class="price-cell">[[ fmtAmt(s.calculated_amount||s.current_amount) ]]</td>
+              <td>
+                <span v-if="(s.calculated_amount||s.current_amount)==0" class="badge-free">[[ t('badge_free') ]]</span>
+                <span v-else class="badge-confirmed">[[ t('badge_paid') ]]</span>
+              </td>
+              <td><button v-if="!s.is_blacklisted" class="btn-bl-sm" @click="addToBlacklist(s)" :title="t('btn_add_bl')"><i class="bi bi-slash-circle"></i></button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pag-bar" v-if="exits.length>PS">
+        <span>[[ t('pag_showing') ]] [[ (extPage-1)*PS+1 ]]–[[ Math.min(extPage*PS,exits.length) ]] [[ t('pag_of') ]] [[ exits.length ]]</span>
+        <div class="pag-btns">
+          <button class="pag-btn" :disabled="extPage===1" @click="extPage--">‹</button>
+          <button v-for="p in extPages" :key="p" class="pag-btn" :class="{active:p===extPage}" @click="extPage=p">[[ p ]]</button>
+          <button class="pag-btn" :disabled="extPage===extPages" @click="extPage++">›</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ОТЧЁТ ===== -->
+  <div v-show="tab==='report'">
+    <div class="page-card">
+      <div class="page-card-header">
+        <h5><i class="bi bi-bar-chart-line me-2 text-primary"></i>[[ t('report_title') ]]</h5>
+        <div class="hdr-actions">
+          <div class="filter-row">
+            <input type="date" class="form-control" v-model="reportFilter.start" style="width:140px">
+            <input type="date" class="form-control" v-model="reportFilter.end" style="width:140px">
+            <button class="btn-primary-sm" @click="fetchReport">[[ t('btn_generate') ]]</button>
+          </div>
+          <button class="btn-excel" @click="exportXlsx(reportSessions,'report',t('report_title'))"><i class="bi bi-file-earmark-excel"></i> Excel</button>
+        </div>
+      </div>
+      <div class="page-card-body">
+        <div v-if="loadingReport" class="empty-msg"><div class="spinner-border text-primary" style="width:2rem;height:2rem;"></div></div>
+        <div v-else>
+          <div class="report-total">
+            <div><div class="lbl">[[ t('report_total_lbl') ]]</div><div class="val">[[ fmt(reportTotal) ]] [[ t('sum') ]]</div></div>
+            <div style="text-align:right;"><div class="lbl">[[ t('report_exits_lbl') ]]</div><div style="font-size:1.4rem;font-weight:700;color:#3b82f6;">[[ reportSessions.length ]]</div></div>
+          </div>
+          <div v-if="reportSessions.length===0" class="empty-msg"><i class="bi bi-inbox"></i>[[ t('no_data_period') ]]</div>
+          <div v-else class="table-responsive">
+            <table class="data-table">
+              <thead><tr><th>#</th><th>[[ t('th_photo') ]]</th><th>[[ t('th_plate') ]]</th><th>Примечания</th><th>[[ t('th_entry_time') ]]</th><th>[[ t('th_exit_time') ]]</th><th>[[ t('th_time') ]]</th><th>[[ t('th_amount') ]]</th><th>[[ t('th_payment') ]]</th></tr></thead>
+              <tbody>
+                <tr v-for="(s,i) in repPaged" :key="s.id">
+                  <td>[[ (repPage-1)*PS+i+1 ]]</td>
+                  <td><img v-if="s.entry_image_path||s.exit_image_path" :src="murl(s.entry_image_path||s.exit_image_path)" class="photo-thumb" @click="openPhoto(s,'entry')" /><span v-else class="no-photo"><i class="bi bi-image"></i></span></td>
+                  <td>
+                    <span v-html="renderPlate(s.nomer,'sm')"></span>
+                    <span v-if="s.is_abonent" class="ms-1" style="background:#f5f3ff;color:#7c3aed;border-radius:20px;padding:2px 8px;font-size:.75rem;font-weight:700;"><i class="bi bi-person-badge"></i> Абонент</span>
+                    <span v-else-if="s.is_vip" class="ms-1" style="color:#d97706;font-size:.8rem;">★ VIP</span>
+                  </td>
+                  <td class="text-muted" style="font-size:.85rem;">[[ s.is_vip ? vipNote(s) : '' ]]</td>
+                  <td>[[ fdt(s.entry_time) ]]</td>
+                  <td>[[ fdt(s.exit_time) ]]</td>
+                  <td>[[ elapsedB(s.entry_time,s.exit_time) ]]</td>
+                  <td class="price-cell">[[ fmtAmt(s.calculated_amount||s.current_amount) ]]</td>
+                  <td>
+                    <span v-if="(s.calculated_amount||s.current_amount)==0" class="badge-free">[[ t('badge_free') ]]</span>
+                    <span v-else class="badge-confirmed">[[ t('badge_paid') ]]</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pag-bar" v-if="reportSessions.length>PS">
+            <span>[[ t('pag_showing') ]] [[ (repPage-1)*PS+1 ]]–[[ Math.min(repPage*PS,reportSessions.length) ]] [[ t('pag_of') ]] [[ reportSessions.length ]]</span>
+            <div class="pag-btns">
+              <button class="pag-btn" :disabled="repPage===1" @click="repPage--">‹</button>
+              <button v-for="p in repPages" :key="p" class="pag-btn" :class="{active:p===repPage}" @click="repPage=p">[[ p ]]</button>
+              <button class="pag-btn" :disabled="repPage===repPages" @click="repPage++">›</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ТАРИФЫ ===== -->
+  <div v-show="tab==='tariffs'">
+    <div class="page-card">
+      <div class="page-card-header">
+        <h5><i class="bi bi-clock-history me-2 text-primary"></i>[[ t('tariffs_title') ]]</h5>
+        <button class="btn-primary-sm" @click="openAddModal"><i class="bi bi-plus-lg me-1"></i>[[ t('btn_add') ]]</button>
+      </div>
+      <div class="table-responsive">
+        <div v-if="loadingTariffs" class="empty-msg"><div class="spinner-border text-primary" style="width:2rem;height:2rem;"></div></div>
+        <div v-else-if="tariffs.length===0" class="empty-msg"><i class="bi bi-receipt-cutoff"></i><p>[[ t('no_tariffs') ]]</p></div>
+        <table v-else class="tariff-table">
+          <thead><tr><th>[[ t('th_from_min') ]]</th><th>[[ t('th_to_min') ]]</th><th>[[ t('th_label') ]]</th><th>[[ t('th_price') ]]</th><th>[[ t('th_actions') ]]</th></tr></thead>
+          <tbody>
+            <tr v-for="tr in tariffs" :key="tr.id">
+              <td>[[ tr.from_minutes ]]</td><td>[[ tr.to_minutes ]]</td>
+              <td><span v-if="tr.label" class="label-badge">[[ tr.label ]]</span><span v-else class="text-muted">—</span></td>
+              <td class="price-cell">[[ fmt(tr.price) ]]</td>
+              <td><button class="btn-edit-sm" @click="openEditModal(tr)"><i class="bi bi-pencil"></i></button><button class="btn-del-sm" @click="deleteTariff(tr)"><i class="bi bi-trash"></i></button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== VIP ===== -->
+  <div v-show="tab==='vip'">
+    <div class="page-card">
+      <div class="page-card-header">
+        <h5><i class="bi bi-star-fill me-2 text-warning"></i>[[ t('nav_vip') ]]</h5>
+        <div style="display:flex;gap:.5rem;align-items:center;">
+          <a v-if="vipList.length>0" href="/api/vip-nomer/export/" class="btn-outline-sm" style="text-decoration:none;" title="Экспорт для камеры (AllowList)"><i class="bi bi-download me-1"></i>Экспорт для камеры</a>
+          <button class="btn-primary-sm" @click="vipAddMode=true" v-if="!vipAddMode"><i class="bi bi-plus-lg me-1"></i>[[ t('btn_add') ]]</button>
+        </div>
+      </div>
+      <div class="page-card-body">
+        <div v-if="vipAddMode" class="vip-add-form">
+          <input type="text" class="form-control" v-model="vipForm.nomer" :placeholder="t('ph_plate')" maxlength="20" @keyup.enter="addVip" style="width:220px;" ref="vipInput">
+          <input type="text" class="form-control" v-model="vipForm.primech" :placeholder="t('ph_note')" maxlength="255" style="width:220px;">
+          <button class="btn-primary-sm" @click="addVip" :disabled="!vipForm.nomer.trim()">[[ t('btn_add') ]]</button>
+          <button class="btn-outline-sm" @click="vipAddMode=false;vipForm={nomer:'',primech:''}">[[ t('btn_cancel') ]]</button>
+        </div>
+        <div v-if="loadingVip" class="empty-msg"><div class="spinner-border text-primary" style="width:2rem;height:2rem;"></div></div>
+        <div v-else-if="vipList.length===0&&!vipAddMode" class="empty-msg"><i class="bi bi-star"></i><p>[[ t('no_vip') ]]</p></div>
+        <div v-else-if="vipList.length>0" class="table-responsive mt-3">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>[[ t('th_plate') ]]</th><th>[[ t('th_note') ]]</th><th>[[ t('th_added') ]]</th><th></th></tr></thead>
+            <tbody>
+              <tr v-for="(v,i) in vipList" :key="v.id">
+                <td>[[ i+1 ]]</td>
+                <td><span class="vip-plate">[[ v.nomer ]]</span></td>
+                <td class="text-muted">[[ v.primech||'—' ]]</td>
+                <td class="text-muted" style="font-size:.82rem;">[[ fdate(v.created) ]]</td>
+                <td><button class="btn-del-sm" @click="deleteVip(v)"><i class="bi bi-trash"></i></button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ЧЁРНЫЙ СПИСОК ===== -->
+  <div v-show="tab==='blacklist'">
+    <div class="page-card">
+      <div class="page-card-header">
+        <h5><i class="bi bi-exclamation-octagon-fill me-2 text-danger"></i>[[ t('nav_blacklist') ]]</h5>
+        <button class="btn-primary-sm" @click="blAddMode=true" v-if="!blAddMode"><i class="bi bi-plus-lg me-1"></i>[[ t('btn_add') ]]</button>
+      </div>
+      <div class="page-card-body pb-0">
+        <div style="background:#fef2f2;border:1.5px solid #fca5a5;border-radius:9px;padding:.55rem 1rem;font-size:.83rem;color:#dc2626;display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem;">
+          <i class="bi bi-globe2"></i> [[ t('bl_global_note') ]]
+        </div>
+      </div>
+      <div class="page-card-body">
+        <div v-if="blAddMode" class="vip-add-form" style="background:#fef2f2;border-color:#fca5a5;">
+          <input type="text" class="form-control" v-model="blForm.nomer" :placeholder="t('ph_plate')" maxlength="20" @keyup.enter="addBlacklist" style="width:180px;">
+          <input type="text" class="form-control" v-model="blForm.reason" :placeholder="t('ph_reason')" maxlength="255" style="width:260px;">
+          <button class="btn-primary-sm" @click="addBlacklist" :disabled="!blForm.nomer.trim()">[[ t('btn_add') ]]</button>
+          <button class="btn-outline-sm" @click="blAddMode=false;blForm={nomer:'',reason:''}">[[ t('btn_cancel') ]]</button>
+        </div>
+        <div v-if="loadingBl" class="empty-msg"><div class="spinner-border text-danger" style="width:2rem;height:2rem;"></div></div>
+        <div v-else-if="blacklist.length===0&&!blAddMode" class="empty-msg"><i class="bi bi-shield-check"></i><p>[[ t('no_blacklist') ]]</p></div>
+        <div v-else-if="blacklist.length>0" class="table-responsive mt-3">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>[[ t('th_plate') ]]</th><th>[[ t('bl_reason') ]]</th><th>[[ t('bl_source') ]]</th><th>[[ t('th_added') ]]</th><th></th></tr></thead>
+            <tbody>
+              <tr v-for="(b,i) in blacklist" :key="b.id">
+                <td>[[ i+1 ]]</td>
+                <td><span class="blacklist-badge"><i class="bi bi-exclamation-triangle-fill"></i>[[ b.nomer ]]</span></td>
+                <td class="text-muted">[[ b.reason||'—' ]]</td>
+                <td class="text-muted" style="font-size:.82rem;">[[ b.parking_nomi||'—' ]]</td>
+                <td class="text-muted" style="font-size:.82rem;">[[ fdate(b.created) ]]</td>
+                <td><button class="btn-del-sm" @click="deleteBlacklist(b)"><i class="bi bi-trash"></i></button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== НАСТРОЙКИ ===== -->
+  <div v-show="tab==='settings'">
+    <div class="page-card">
+      <div class="page-card-header">
+        <h5><i class="bi bi-gear-fill me-2 text-secondary"></i>[[ t('nav_settings') ]]</h5>
+      </div>
+      <div class="page-card-body">
+        <div v-if="loadingSettings" class="empty-msg"><div class="spinner-border text-secondary" style="width:2rem;height:2rem;"></div></div>
+        <form v-else @submit.prevent="saveSettings">
+          <div class="settings-row">
+            <div>
+              <div class="settings-label">[[ t('set_work_start') ]]</div>
+              <input type="time" class="form-control" v-model="settingsForm.work_start">
+            </div>
+            <div>
+              <div class="settings-label">[[ t('set_work_end') ]]</div>
+              <input type="time" class="form-control" v-model="settingsForm.work_end">
+            </div>
+          </div>
+          <div class="mb-3">
+            <div class="settings-label">[[ t('set_auto_close') ]] <span class="text-muted" style="font-weight:400;font-size:.8rem;">[[ t('set_auto_close_hint') ]]</span></div>
+            <input type="number" min="0" max="365" class="form-control" v-model.number="settingsForm.auto_close_days" style="max-width:200px;">
+          </div>
+          <div class="mb-3">
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="printReceiptSwitch" v-model="settingsForm.print_receipt" @change="onPrintReceiptChange" style="width:2.5em;height:1.3em;cursor:pointer;">
+              <label class="form-check-label ms-2" for="printReceiptSwitch" style="font-weight:500;">
+                <i class="bi bi-printer me-1"></i>[[ t('set_print_receipt') ]]
+              </label>
+            </div>
+            <div v-if="settingsForm.print_receipt" class="mt-2 ms-1">
+              <div style="display:flex;gap:1.5rem;">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" id="devicePOS" value="POS" v-model="settingsForm.receipt_device">
+                  <label class="form-check-label" for="devicePOS">
+                    <i class="bi bi-receipt me-1"></i>[[ t('set_device_pos') ]]
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" id="deviceKKM" value="KKM" v-model="settingsForm.receipt_device">
+                  <label class="form-check-label" for="deviceKKM">
+                    <i class="bi bi-cash-stack me-1"></i>[[ t('set_device_kkm') ]]
+                  </label>
+                </div>
+              </div>
+              <div v-if="settingsForm.receipt_device==='POS'" class="mt-2">
+                <a href="/download/chrome-shortcut/" class="btn btn-sm btn-outline-secondary" style="font-size:.8rem;">
+                  <i class="bi bi-download me-1"></i>[[ t('set_pos_shortcut') ]]
+                </a>
+                <div class="text-muted mt-1" style="font-size:.75rem;">[[ t('set_pos_shortcut_hint') ]]</div>
+              </div>
+            </div>
+          </div>
+          <button type="submit" class="btn-primary-sm" :disabled="savingSettings">
+            <span v-if="savingSettings" class="spinner-border spinner-border-sm me-1"></span>[[ t('btn_save') ]]
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ПОДПИСКИ ===== -->
+  <div v-show="tab==='subs'">
+
+    <!-- sub-nav -->
+    <nav class="owner-nav">
+      <button class="nav-btn" :class="{active:subTab==='list'}" @click="subTab='list'">
+        <i class="bi bi-people-fill"></i> [[ t('sub_subscribers') ]]
+        <span class="badge-count">[[ subs.length ]]</span>
+      </button>
+      <button class="nav-btn" @click="openSubForm()">
+        <i class="bi bi-plus-circle"></i> [[ t('sub_new') ]]
+      </button>
+      <button class="nav-btn" :class="{active:subTab==='history'}" @click="subTab='history'">
+        <i class="bi bi-clock-history"></i> [[ t('sub_history') ]]
+      </button>
+      <button class="nav-btn" :class="{active:subTab==='expiring'}" @click="subTab='expiring';fetchSubsExpiring()">
+        <i class="bi bi-exclamation-circle"></i> [[ t('sub_expiring') ]]
+        <span class="badge-count" v-if="subsExpiring.length>0">[[ subsExpiring.length ]]</span>
+      </button>
+    </nav>
+
+    <!-- stats row -->
+    <div class="stat-cards" style="margin-bottom:1rem;">
+      <div class="stat-card"><div class="icon blue"><i class="bi bi-people-fill"></i></div><div><div class="val">[[ subs.length ]]</div><div class="lbl">[[ t('sub_total') ]]</div></div></div>
+      <div class="stat-card"><div class="icon" style="background:#f0fdf4;color:#16a34a;width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0;"><i class="bi bi-check-circle-fill"></i></div><div><div class="val" style="color:#16a34a;">[[ subsActiveCount ]]</div><div class="lbl">[[ t('sub_active_lbl') ]]</div></div></div>
+      <div class="stat-card"><div class="icon" style="background:#fef9c3;color:#92400e;width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0;"><i class="bi bi-exclamation-circle-fill"></i></div><div><div class="val" style="color:#92400e;">[[ subsExpiring.length ]]</div><div class="lbl">[[ t('sub_expiring_7') ]]</div></div></div>
+      <div class="stat-card"><div class="icon" style="background:#f1f5f9;color:#64748b;width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0;"><i class="bi bi-x-circle"></i></div><div><div class="val" style="color:#64748b;">[[ subs.length - subsActiveCount ]]</div><div class="lbl">[[ t('sub_inactive_lbl') ]]</div></div></div>
+    </div>
+
+    <!-- Подписчики -->
+    <div v-show="subTab==='list'" class="page-card">
+      <div class="page-card-header">
+        <h5><i class="bi bi-people-fill text-primary me-2"></i>[[ t('sub_subscribers') ]]</h5>
+        <button class="btn-primary-sm" @click="openSubForm()"><i class="bi bi-plus"></i> [[ t('sub_new') ]]</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>#</th><th>[[ t('sub_plate') ]]</th><th>[[ t('sub_phone') ]]</th><th>[[ t('sub_tarif') ]]</th><th>[[ t('sub_start') ]]</th><th>[[ t('sub_end') ]]</th><th>[[ t('sub_sum') ]]</th><th>[[ t('th_status') ]]</th><th>[[ t('th_actions') ]]</th></tr></thead>
+          <tbody>
+            <tr v-if="subsLoading"><td colspan="9" style="text-align:center;padding:2rem;color:#94a3b8;"><span class="spinner-border spinner-border-sm me-2"></span>[[ t('sub_loading') ]]</td></tr>
+            <tr v-else-if="subs.length===0"><td colspan="9" style="text-align:center;padding:2.5rem;color:#94a3b8;"><i class="bi bi-inbox" style="font-size:1.5rem;display:block;margin-bottom:.4rem;"></i>[[ t('sub_no_data') ]]</td></tr>
+            <tr v-for="(a,i) in subsPaged" :key="a.id">
+              <td>[[ (subsPage-1)*PS + i+1 ]]</td>
+              <td><strong style="background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:.88rem;padding:2px 10px;border-radius:7px;letter-spacing:.05em;">[[ a.nomer ]]</strong></td>
+              <td>[[ a.telefon ]]</td>
+              <td><span style="background:#f5f3ff;color:#7c3aed;border-radius:8px;padding:2px 10px;font-size:.82rem;font-weight:600;">[[ a.tarif_label ]]</span></td>
+              <td>[[ a.start_date ]]</td>
+              <td>[[ a.end_date ]]</td>
+              <td style="font-weight:700;color:#2563eb;">[[ fmtSumSub(a.summa_display) ]]</td>
+              <td>
+                <span v-if="a.is_active" class="badge-active">[[ t('sub_badge_active') ]]</span>
+                <span v-else class="badge-exited">[[ t('sub_badge_inactive') ]]</span>
+              </td>
+              <td>
+                <button class="btn-edit-sm" @click="openSubForm(a)"><i class="bi bi-pencil"></i></button>
+                <button class="btn-del-sm" @click="deleteSub(a)"><i class="bi bi-trash"></i></button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pag-bar" v-if="subs.length>PS">
+        <span>[[ t('pag_showing') ]] [[ (subsPage-1)*PS+1 ]]–[[ Math.min(subsPage*PS,subs.length) ]] [[ t('pag_of') ]] [[ subs.length ]]</span>
+        <div class="pag-btns">
+          <button class="pag-btn" :disabled="subsPage===1" @click="subsPage--">‹</button>
+          <button v-for="p in subsPageCount" :key="p" class="pag-btn" :class="{active:p===subsPage}" @click="subsPage=p">[[ p ]]</button>
+          <button class="pag-btn" :disabled="subsPage===subsPageCount" @click="subsPage++">›</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- История оплат -->
+    <div v-show="subTab==='history'" class="page-card">
+      <div class="page-card-header">
+        <h5><i class="bi bi-clock-history text-success me-2"></i>[[ t('sub_history') ]]</h5>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>#</th><th>[[ t('sub_plate') ]]</th><th>[[ t('sub_phone') ]]</th><th>[[ t('sub_tarif') ]]</th><th>[[ t('sub_start') ]]</th><th>[[ t('sub_end') ]]</th><th>[[ t('sub_sum_pay') ]]</th><th>[[ t('th_status') ]]</th></tr></thead>
+          <tbody>
+            <tr v-if="subsLoading"><td colspan="8" style="text-align:center;padding:2rem;color:#94a3b8;"><span class="spinner-border spinner-border-sm me-2"></span>[[ t('sub_loading') ]]</td></tr>
+            <tr v-else-if="subs.length===0"><td colspan="8" style="text-align:center;padding:2.5rem;color:#94a3b8;"><i class="bi bi-inbox" style="font-size:1.5rem;display:block;margin-bottom:.4rem;"></i>[[ t('sub_no_data') ]]</td></tr>
+            <tr v-for="(a,i) in subs" :key="'h'+a.id">
+              <td>[[ i+1 ]]</td>
+              <td><strong style="background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:.88rem;padding:2px 10px;border-radius:7px;letter-spacing:.05em;">[[ a.nomer ]]</strong></td>
+              <td>[[ a.telefon ]]</td>
+              <td><span style="background:#f5f3ff;color:#7c3aed;border-radius:8px;padding:2px 10px;font-size:.82rem;font-weight:600;">[[ a.tarif_label ]]</span></td>
+              <td>[[ a.start_date ]]</td>
+              <td>[[ a.end_date ]]</td>
+              <td style="font-weight:700;color:#2563eb;">[[ fmtSumSub(a.summa_display) ]]</td>
+              <td>
+                <span v-if="a.is_active" class="badge-active">[[ t('sub_badge_active') ]]</span>
+                <span v-else class="badge-exited">[[ t('sub_badge_inactive') ]]</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Заканчивающиеся -->
+    <div v-show="subTab==='expiring'" class="page-card">
+      <div class="page-card-header">
+        <h5><i class="bi bi-exclamation-circle-fill text-warning me-2"></i>[[ t('sub_expiring_title') ]]</h5>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>#</th><th>[[ t('sub_plate') ]]</th><th>[[ t('sub_phone') ]]</th><th>[[ t('sub_tarif') ]]</th><th>[[ t('sub_end') ]]</th><th>[[ t('sub_days_left') ]]</th><th>SMS</th></tr></thead>
+          <tbody>
+            <tr v-if="subsExpiringLoading"><td colspan="7" style="text-align:center;padding:2rem;color:#94a3b8;"><span class="spinner-border spinner-border-sm me-2"></span>[[ t('sub_loading') ]]</td></tr>
+            <tr v-else-if="subsExpiring.length===0"><td colspan="7" style="text-align:center;padding:2.5rem;color:#94a3b8;"><i class="bi bi-check-circle" style="font-size:1.5rem;display:block;margin-bottom:.4rem;"></i>[[ t('sub_no_expiring') ]]</td></tr>
+            <tr v-for="(a,i) in subsExpiring" :key="'e'+a.id">
+              <td>[[ i+1 ]]</td>
+              <td><strong style="background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:.88rem;padding:2px 10px;border-radius:7px;letter-spacing:.05em;">[[ a.nomer ]]</strong></td>
+              <td>[[ a.telefon ]]</td>
+              <td><span style="background:#f5f3ff;color:#7c3aed;border-radius:8px;padding:2px 10px;font-size:.82rem;font-weight:600;">[[ a.tarif_label ]]</span></td>
+              <td><span style="background:#fef9c3;color:#92400e;border-radius:20px;padding:3px 10px;font-size:.8rem;font-weight:600;">[[ a.end_date ]]</span></td>
+              <td><strong style="color:#ea580c;">[[ subDaysLeft(a.end_date) ]] [[ t('sub_days') ]]</strong></td>
+              <td>
+                <button class="btn-pay-sm" :disabled="smsSending===a.id" @click="sendSubSms(a)">
+                  <i class="bi bi-chat-dots"></i>
+                  <span v-if="smsSending===a.id"> …</span>
+                  <span v-else> SMS</span>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /subs tab -->
+
+</div><!-- /container -->
+
+<!-- SUB MODAL -->
+<div v-if="subModal.show" style="position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;" @click.self="subModal.show=false">
+  <div style="background:#fff;border-radius:16px;width:100%;max-width:520px;box-shadow:0 16px 48px rgba(0,0,0,.2);overflow:hidden;">
+    <div style="padding:1.1rem 1.5rem .9rem;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
+      <h5 style="margin:0;font-weight:700;color:#1e293b;font-size:1.05rem;"><i class="bi bi-person-plus me-2"></i>[[ subModal.isEdit ? t('sub_modal_edit') : t('sub_modal_new') ]]</h5>
+      <button @click="subModal.show=false" style="border:none;background:#f1f5f9;color:#475569;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;">✕</button>
+    </div>
+    <div style="padding:1.5rem;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;">
+        <div>
+          <label class="form-label">[[ t('sub_plate_lbl') ]]</label>
+          <input class="form-control" v-model="subModal.nomer" placeholder="80H000AA" style="text-transform:uppercase;" />
+        </div>
+        <div>
+          <label class="form-label">[[ t('sub_phone_lbl') ]]</label>
+          <input class="form-control" v-model="subModal.telefon" placeholder="+998901234567" />
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;">
+        <div>
+          <label class="form-label">[[ t('sub_tarif_lbl') ]]</label>
+          <select class="form-control" v-model="subModal.tarif_type" @change="subCalcInfo">
+            <option value="">[[ t('sub_choose') ]]</option>
+            <option value="1M">1 Ойлик — 60 000 сўм</option>
+            <option value="3M">3 Ойлик — 180 000 сўм</option>
+            <option value="6M">6 Ойлик — 360 000 сўм</option>
+            <option value="12M">Йиллик — 720 000 сўм</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">[[ t('sub_start_lbl') ]]</label>
+          <input type="date" class="form-control" v-model="subModal.start_date" @change="subCalcInfo" />
+        </div>
+      </div>
+      <div v-if="subModal.tarif_type && subModal.start_date" style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1.5px solid #bfdbfe;border-radius:12px;padding:1rem 1.25rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;">
+        <div>
+          <div style="font-size:.82rem;color:#3b82f6;">[[ t('sub_end_info') ]]</div>
+          <strong>[[ subModal.calcEndDate ]]</strong>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:.82rem;color:#3b82f6;">[[ t('sub_sum_info') ]]</div>
+          <div style="font-size:1.8rem;font-weight:800;color:#2563eb;">[[ fmtSumSub(subModal.calcPrice) ]]</div>
+        </div>
+      </div>
+    </div>
+    <div style="padding:.9rem 1.5rem 1.1rem;border-top:1px solid #e2e8f0;display:flex;gap:.5rem;justify-content:flex-end;">
+      <button @click="subModal.show=false" style="background:#f1f5f9;color:#64748b;border:none;border-radius:9px;padding:.5rem 1.1rem;font-size:.93rem;font-weight:600;cursor:pointer;">[[ t('btn_cancel') ]]</button>
+      <button @click="saveSub" :disabled="subModal.saving" style="background:#2563eb;color:#fff;border:none;border-radius:9px;padding:.5rem 1.3rem;font-size:.93rem;font-weight:700;cursor:pointer;">
+        <span v-if="subModal.saving"><span class="spinner-border spinner-border-sm me-1"></span></span>
+        <span v-else><i class="bi bi-check-lg"></i> [[ subModal.isEdit ? t('btn_save') : t('sub_add') ]]</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- TARIFF MODAL -->
+<div class="modal fade" id="tariffModal" tabindex="-1" aria-hidden="true" ref="tariffModal">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi me-2" :class="editingTariff?'bi-pencil-square':'bi-plus-circle'"></i>[[ editingTariff?t('modal_edit_tariff'):t('modal_add_tariff') ]]</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-6"><label class="form-label">[[ t('lbl_from_min') ]]</label><input type="number" min="0" class="form-control" v-model.number="tariffForm.from_minutes" placeholder="0"></div>
+          <div class="col-6"><label class="form-label">[[ t('lbl_to_min') ]]</label><input type="number" min="1" class="form-control" v-model.number="tariffForm.to_minutes" placeholder="60"></div>
+          <div class="col-12"><label class="form-label">[[ t('lbl_price') ]]</label><input type="number" min="0" class="form-control" v-model.number="tariffForm.price" placeholder="5000"></div>
+          <div class="col-12"><label class="form-label">[[ t('lbl_label') ]] <span class="text-muted" style="font-weight:400;font-size:.8rem;">[[ t('lbl_optional') ]]</span></label><input type="text" class="form-control" v-model="tariffForm.label" :placeholder="t('ph_label')" maxlength="100"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">[[ t('btn_cancel') ]]</button>
+        <button type="button" class="btn btn-primary" @click="saveTariff" :disabled="savingTariff">
+          <span v-if="savingTariff" class="spinner-border spinner-border-sm me-1"></span>[[ t('btn_save') ]]
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PHOTO MODAL -->
+<div v-if="photo.show" class="photo-overlay" @click.self="photo.show=false">
+  <div class="photo-box">
+    <div class="photo-box-header">
+      <span class="photo-box-title"><i class="bi bi-camera me-1"></i>[[ photo.nomer ]] <span style="font-weight:400;font-size:.83rem;color:#64748b;">[[ photo.time ]]</span></span>
+      <button class="photo-box-close" @click="photo.show=false">✕</button>
+    </div>
+    <div class="photo-tabs" v-if="photo.entryUrl&&photo.exitUrl">
+      <button class="photo-tab" :class="{active:photo.tab==='entry'}" @click="photo.tab='entry'"><i class="bi bi-arrow-bar-right me-1"></i>[[ t('th_entry_time') ]]</button>
+      <button class="photo-tab" :class="{active:photo.tab==='exit'}" @click="photo.tab='exit'"><i class="bi bi-arrow-bar-left me-1"></i>[[ t('th_exit_time') ]]</button>
+    </div>
+    <div class="photo-box-img">
+      <img :src="photo.tab==='exit'&&photo.exitUrl ? photo.exitUrl : photo.entryUrl" :alt="photo.nomer" />
+    </div>
+  </div>
+</div>
+
+</div><!-- /ownerApp -->
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const { createApp } = Vue;
+const CSRF = (()=>{ const m=document.cookie.match(/csrftoken=([^;]+)/); return m?m[1]:'{{ csrf_token }}'; })();
+const today = ()=>{ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const PS = 50;
+
+const TRANSLATIONS = {
+  ru: {
+    logout:'Выйти', nav_dashboard:'Дашборд', nav_monitor:'Мониторинг',
+    nav_entries:'Въезды', nav_exits:'Выезды', nav_report:'Отчёт',
+    nav_tariffs:'Тарифы', nav_vip:'VIP номера',
+    stat_active:'На парковке сейчас', stat_entries:'Въехало сегодня',
+    stat_exits:'Выехало сегодня', stat_revenue:'Выручка сегодня (сум)',
+    dash_cars_title:'Автомобили на парковке', btn_refresh:'Обновить',
+    no_active_cars:'Нет активных автомобилей',
+    th_photo:'Фото', th_plate:'Номер', th_entry_time:'Въезд',
+    th_exit_time:'Выезд', th_duration:'Время на парковке',
+    th_amount:'Сумма (сум)', th_on_parking:'На парковке',
+    th_current_amount:'Текущая сумма', th_status:'Статус',
+    th_device:'Устройство', th_entry_photo:'Фото въезда',
+    th_payment:'Оплата', th_time:'Время', th_note:'Примечание',
+    th_added:'Добавлен', th_from_min:'От (мин)', th_to_min:'До (мин)',
+    th_label:'Метка', th_price:'Цена (сум)', th_actions:'Действия',
+    sum:'сум', badge_paid:'Оплачено', badge_pending:'Ожидает оплаты',
+    badge_wait:'Ожидает', badge_free:'Бесплатно', pag_showing:'Показано', pag_of:'из',
+    mon_exits_title:'Мониторинг выездов', mon_live:'Обновляется каждые 10 сек',
+    no_recent_exits:'Нет выездов за последние 30 минут',
+    dur_label:'Время', exit_label:'Выезд',
+    mon_active_title:'Сейчас на парковке', no_parking:'Парковка пуста',
+    ph_plate:'Номер авто', btn_search:'Найти', no_data:'Нет данных',
+    report_title:'Отчёт по выручке', btn_generate:'Сформировать',
+    report_total_lbl:'Общая выручка за период',
+    report_exits_lbl:'Всего выездов',
+    no_data_period:'Нет данных за выбранный период',
+    tariffs_title:'Тарифы (по времени)', btn_add:'Добавить',
+    no_tariffs:'Нет тарифов. Добавьте первый тариф.',
+    modal_add_tariff:'Добавить тариф', modal_edit_tariff:'Редактировать тариф',
+    lbl_from_min:'От (минут)', lbl_to_min:'До (минут)',
+    lbl_price:'Цена (сум)', lbl_label:'Метка', lbl_optional:'(необязательно)',
+    ph_label:'до 1 часа', btn_cancel:'Отмена', btn_save:'Сохранить',
+    ph_note:'Примечание', no_vip:'Нет VIP номеров',
+    eov_title:'Выезд автомобиля', eov_queue_pre:'ещё', eov_queue_post:'в очереди',
+    eov_duration_lbl:'Время на парковке', eov_amount_lbl:'Сумма к оплате',
+    eov_entry_lbl:'Въезд', eov_exit_lbl:'Выезд',
+    btn_skip:'Imtiyoz', btn_confirm:'Подтвердить оплату', btn_cash:'Наличные', btn_card:'Карта', free:'Бесплатно',
+    btn_bl_free:'В ЧЕРНЫЙ СПИСОК', btn_add_bl:'В чёрный список',
+    nav_blacklist:'Чёрный список', nav_settings:'Настройки', nav_subs:'Подписки',
+    sub_subscribers:'Подписчики', sub_new:'Новый подписчик', sub_history:'История оплат',
+    sub_expiring:'Заканчивающиеся', sub_total:'Всего', sub_active_lbl:'Активных',
+    sub_expiring_7:'Истекают (7 дн.)', sub_inactive_lbl:'Неактивных',
+    sub_plate:'Номер авто', sub_phone:'Телефон', sub_tarif:'Тариф',
+    sub_start:'Дата начала', sub_end:'Дата конца', sub_sum:'Сумма', sub_sum_pay:'Сумма оплаты',
+    sub_loading:'Загрузка…', sub_no_data:'Нет данных',
+    sub_badge_active:'Активный', sub_badge_inactive:'Неактивный',
+    sub_expiring_title:'Заканчивающиеся подписки (в течение 7 дней)',
+    sub_days_left:'Осталось дней', sub_no_expiring:'Нет заканчивающихся подписок',
+    sub_days:'дн.', sub_modal_new:'Новый подписчик', sub_modal_edit:'Редактировать',
+    sub_plate_lbl:'Номер авто *', sub_phone_lbl:'Телефон *', sub_tarif_lbl:'Тариф *',
+    sub_choose:'— Выберите —', sub_start_lbl:'Дата начала *',
+    sub_end_info:'Дата окончания', sub_sum_info:'Сумма оплаты', sub_add:'Добавить',
+    sub_confirm_delete:'Удалить абонемент', sub_added:'Абонемент добавлен',
+    sub_sms_note:'(провайдер не подключён)', sub_sms_saved:'SMS сохранён для',
+    stat_off_hours:'нерабочее время',
+    bl_alert:'⚠ Автомобиль в чёрном списке!', bl_on_park:'ЧС на парковке',
+    bl_reason:'Причина', bl_source:'Добавил (парковка)', no_blacklist:'Чёрный список пуст', bl_added_on_exit:'Добавлен при выезде',
+    bl_global_note:'Автомобили в чёрном списке любой парковки определяются при въезде на все парковки.',
+    ph_reason:'Причина добавления',
+    set_work_start:'Начало работы', set_work_end:'Конец работы',
+    set_exit_window:'Время показа окна выезда (сек)', set_exit_window_hint:'(выключено при ручном режиме)',
+    set_exit_manual_close:'Закрывать окно выезда только по кнопке',
+    set_use_global_vip:'Пропускать авто из глобального VIP списка',
+    set_auto_close:'Авто-закрытие сессий (дней)', set_auto_close_hint:'(0 = выключено)',
+    set_print_receipt:'Печатать чек при выезде',
+    set_device_pos:'POS принтер', set_device_kkm:'Кассовый аппарат (ККМ)',
+    set_pos_shortcut:'Скачать установщик ярлыка Chrome',
+    set_pos_shortcut_hint:'Запустите скачанный файл — ярлык Chrome появится на рабочем столе.',
+    status_active:'На парковке', status_exited:'Выехал',
+    bl_abbr:'ЧС', min_abbr:'мин',
+    msg_payment_ok:'Оплата подтверждена', msg_error:'Ошибка',
+    msg_fill:'Заполните все поля', msg_save_error:'Ошибка сохранения',
+    msg_tariff_updated:'Тариф обновлён', msg_tariff_added:'Тариф добавлен',
+    msg_tariff_deleted:'Тариф удалён',
+    msg_added_vip:'добавлен в VIP', msg_vip_exists:'Возможно, номер уже добавлен',
+    msg_bl_exists:'Возможно, номер уже в списке',
+    msg_deleted:'удалён',
+    confirm_delete_tariff:'Удалить тариф',
+    confirm_delete_vip:'Удалить из VIP',
+    confirm_delete_bl:'Удалить из чёрного списка',
+  },
+  uz: {
+    logout:"Chiqish", nav_dashboard:"Bosh sahifa", nav_monitor:"Monitoring",
+    nav_entries:"Kirishlar", nav_exits:"Chiqishlar", nav_report:"Hisobot",
+    nav_tariffs:"Tariflar", nav_vip:"VIP raqamlar",
+    stat_active:"Hozir turargohda", stat_entries:"Bugun kirgan",
+    stat_exits:"Bugun chiqgan", stat_revenue:"Bugungi tushum (so'm)",
+    dash_cars_title:"Turargohdagi avtomobillar", btn_refresh:"Yangilash",
+    no_active_cars:"Faol avtomobillar yo'q",
+    th_photo:"Foto", th_plate:"Raqam", th_entry_time:"Kirish",
+    th_exit_time:"Chiqish", th_duration:"To'xtab turish vaqti",
+    th_amount:"Summa (so'm)", th_on_parking:"Turargohda",
+    th_current_amount:"Joriy summa", th_status:"Holat",
+    th_device:"Qurilma", th_entry_photo:"Kirish fotosi",
+    th_payment:"To'lov", th_time:"Vaqt", th_note:"Izoh",
+    th_added:"Qo'shilgan", th_from_min:"Dan (min)", th_to_min:"Gacha (min)",
+    th_label:"Belgi", th_price:"Narx (so'm)", th_actions:"Amallar",
+    sum:"so'm", badge_paid:"To'langan", badge_pending:"To'lov kutilmoqda",
+    badge_wait:"Kutilmoqda", badge_free:"Bepul", pag_showing:"Ko'rsatilmoqda", pag_of:"/",
+    mon_exits_title:"Chiqishlar monitoringi", mon_live:"Har 10 soniyada yangilanadi",
+    no_recent_exits:"So'nggi 30 daqiqada chiqish yo'q",
+    dur_label:"Vaqt", exit_label:"Chiqish",
+    mon_active_title:"Hozir turargohda", no_parking:"To'xtash joyi bo'sh",
+    ph_plate:"Avtomobil raqami", btn_search:"Qidirish", no_data:"Ma'lumot yo'q",
+    report_title:"Tushum hisoboti", btn_generate:"Shakllantirish",
+    report_total_lbl:"Davr uchun umumiy tushum",
+    report_exits_lbl:"Jami chiqishlar",
+    no_data_period:"Tanlangan davr uchun ma'lumot yo'q",
+    tariffs_title:"Tariflar (vaqt bo'yicha)", btn_add:"Qo'shish",
+    no_tariffs:"Tariflar yo'q. Birinchi tarifni qo'shing.",
+    modal_add_tariff:"Tarif qo'shish", modal_edit_tariff:"Tarifni tahrirlash",
+    lbl_from_min:"Dan (daqiqa)", lbl_to_min:"Gacha (daqiqa)",
+    lbl_price:"Narx (so'm)", lbl_label:"Belgi", lbl_optional:"(ixtiyoriy)",
+    ph_label:"1 soatgacha", btn_cancel:"Bekor qilish", btn_save:"Saqlash",
+    ph_note:"Izoh", no_vip:"VIP raqamlar yo'q",
+    eov_title:"Avtomobil chiqishi", eov_queue_pre:"yana", eov_queue_post:"navbatda",
+    eov_duration_lbl:"To'xtab turish vaqti", eov_amount_lbl:"To'lov summasi",
+    eov_entry_lbl:"Kirish", eov_exit_lbl:"Chiqish",
+    btn_skip:"Imtiyoz", btn_confirm:"To'lovni tasdiqlash", btn_cash:"Naqd pul", btn_card:"Karta", free:"Tekin",
+    btn_bl_free:"QORA RO'YXATGA", btn_add_bl:"Qora ro'yxatga",
+    nav_blacklist:"Qora ro'yxat", nav_settings:"Sozlamalar", nav_subs:"Obunalar",
+    sub_subscribers:"Obunachilаr", sub_new:"Yangi obunachi", sub_history:"To'lovlar tarixi",
+    sub_expiring:"Tugayotganlar", sub_total:"Jami", sub_active_lbl:"Faollar",
+    sub_expiring_7:"Tugaydi (7 kun)", sub_inactive_lbl:"Nofaollar",
+    sub_plate:"Avtomobil raqami", sub_phone:"Telefon", sub_tarif:"Tarif",
+    sub_start:"Boshlanish sanasi", sub_end:"Tugash sanasi", sub_sum:"Summa", sub_sum_pay:"To'lov summasi",
+    sub_loading:"Yuklanmoqda…", sub_no_data:"Ma'lumot yo'q",
+    sub_badge_active:"Faol", sub_badge_inactive:"Nofaol",
+    sub_expiring_title:"Tugayotgan obunalar (7 kun ichida)",
+    sub_days_left:"Qolgan kunlar", sub_no_expiring:"Tugayotgan obunalar yo'q",
+    sub_days:"kun", sub_modal_new:"Yangi obunachi", sub_modal_edit:"Tahrirlash",
+    sub_plate_lbl:"Avtomobil raqami *", sub_phone_lbl:"Telefon *", sub_tarif_lbl:"Tarif *",
+    sub_choose:"— Tanlang —", sub_start_lbl:"Boshlanish sanasi *",
+    sub_end_info:"Tugash sanasi", sub_sum_info:"To'lov summasi", sub_add:"Qo'shish",
+    sub_confirm_delete:"Obunachiini o'chirish", sub_added:"Obuna qo'shildi",
+    sub_sms_note:"(provayder ulanmagan)", sub_sms_saved:"SMS saqlandi:",
+    stat_off_hours:"ish vaqtidan tashqari",
+    bl_alert:"⚠ Avtomobil qora ro'yxatda!", bl_on_park:"Qora ro'yxat",
+    bl_reason:"Sabab", bl_source:"Qo'shgan (to'xtash joyi)", no_blacklist:"Qora ro'yxat bo'sh", bl_added_on_exit:"Chiqishda qo'shildi",
+    bl_global_note:"Har qanday turargohdagi qora ro'yxatdagi avtomobillar barcha turargohlarda aniqlanadi.",
+    ph_reason:"Qo'shish sababi",
+    set_work_start:"Ish boshlanishi", set_work_end:"Ish tugashi",
+    set_exit_window:"Chiqish oynasini ko'rsatish vaqti (sek)", set_exit_window_hint:"(qo'lda rejimda o'chirilgan)",
+    set_exit_manual_close:"Chiqish oynasini faqat tugma orqali yopish",
+    set_use_global_vip:"Global VIP ro'yxatidan avtomobillarni o'tkazish",
+    set_auto_close:"Sessiyalarni avtomatik yopish (kun)", set_auto_close_hint:"(0 = o'chirilgan)",
+    set_print_receipt:"Chiqishda chek chiqarish",
+    set_device_pos:"POS printer", set_device_kkm:"Kassa apparati (KKM)",
+    set_pos_shortcut:"Chrome yorlig'ini yuklab olish",
+    set_pos_shortcut_hint:"Yuklab olingan faylni ishga tushiring — Chrome yorlig'i ish stoliga qo'shiladi.",
+    status_active:"Turargohda", status_exited:"Chiqdi",
+    bl_abbr:"QR", min_abbr:"min",
+    msg_payment_ok:"To'lov tasdiqlandi", msg_error:"Xatolik",
+    msg_fill:"Barcha maydonlarni to'ldiring", msg_save_error:"Saqlash xatosi",
+    msg_tariff_updated:"Tarif yangilandi", msg_tariff_added:"Tarif qo'shildi",
+    msg_tariff_deleted:"Tarif o'chirildi",
+    msg_added_vip:"VIPga qo'shildi", msg_vip_exists:"Raqam allaqachon qo'shilgan",
+    msg_bl_exists:"Raqam allaqachon ro'yxatda",
+    msg_deleted:"o'chirildi",
+    confirm_delete_tariff:"Tarifni o'chirish",
+    confirm_delete_vip:"VIPdan o'chirish",
+    confirm_delete_bl:"Qora ro'yxatdan o'chirish",
+  },
+};
+
+createApp({
+  delimiters:['[[',']]'],
+  data(){
+    return {
+      tab:'dashboard',
+      lang: localStorage.getItem('parking_lang')||'ru',
+      PS,
+      // data
+      activeSessions:[], dashSessions:[], activeCount:0,
+      lastAnprEvent:null, eventPollTimer:null,
+      navOpen:false,
+      todayEntries:0, todayExits:0, todayRevenue:0,
+      loadingDash:true,
+      recentExits:[], monitorTimer:null, dashTimer:null, seenExitIds:new Set(), monitorReady:false,
+      exitQueue:[], exitModal:null, exitCountdown:10, exitCountTimer:null,
+      exitPaymentWatch:null, exitPollTimer:null, lastExitId:null, exitWs:null,
+      entries:[], loadingEntries:false, entryFilter:{start:today(),end:today(),nomer:''},
+      exits:[],  loadingExits:false,  exitFilter:{start:today(),end:today(),nomer:''},
+      reportSessions:[], reportTotal:0, loadingReport:false, reportFilter:{start:today(),end:today()},
+      vipList:[], loadingVip:false, vipAddMode:false, vipForm:{nomer:'',primech:''},
+      tariffs:[], loadingTariffs:false, savingTariff:false,
+      editingTariff:null, tariffForm:{from_minutes:'',to_minutes:'',price:'',label:''},
+      tariffModal:null,
+      // blacklist
+      blacklist:[], loadingBl:false, blAddMode:false, blForm:{nomer:'',reason:''},
+      notifiedBlacklisted: new Set(),
+      // settings
+      parkingId:null, parkingName:'',
+      settingsForm:{work_start:'',work_end:'',auto_close_days:0,print_receipt:false,receipt_device:null,exit_window_seconds:10,exit_manual_close:false,use_global_vip:true}, loadingSettings:false, savingSettings:false,
+      // pages
+      dashPage:1, monPage:1, entPage:1, extPage:1, repPage:1,
+      // photo
+      photo:{show:false,tab:'entry',nomer:'',time:'',entryUrl:null,exitUrl:null},
+      // subscriptions
+      subs:[], subsLoading:false,
+      subsExpiring:[], subsExpiringLoading:false,
+      subTab:'list', subsPage:1, smsSending:null,
+      subModal:{show:false,isEdit:false,editId:null,saving:false,nomer:'',telefon:'',tarif_type:'',start_date:'',calcEndDate:'',calcPrice:0},
+    };
+  },
+
+  computed:{
+    dashPages(){ return Math.max(1,Math.ceil(this.dashSessions.length/PS)); },
+    dashPaged(){ const s=(this.dashPage-1)*PS; return this.dashSessions.slice(s,s+PS); },
+    monPages(){  return Math.max(1,Math.ceil(this.activeSessions.length/PS)); },
+    monPaged(){  const s=(this.monPage-1)*PS;  return this.activeSessions.slice(s,s+PS); },
+    entPages(){  return Math.max(1,Math.ceil(this.entries.length/PS)); },
+    entPaged(){  const s=(this.entPage-1)*PS;  return this.entries.slice(s,s+PS); },
+    extPages(){  return Math.max(1,Math.ceil(this.exits.length/PS)); },
+    extPaged(){  const s=(this.extPage-1)*PS;  return this.exits.slice(s,s+PS); },
+    repPages(){  return Math.max(1,Math.ceil(this.reportSessions.length/PS)); },
+    repPaged(){  const s=(this.repPage-1)*PS;  return this.reportSessions.slice(s,s+PS); },
+    blacklistOnParking(){ return this.activeSessions.filter(s=>s.is_blacklisted).length; },
+    blacklistCount(){ return this.blacklist.length; },
+    offHoursCars(){ return this.activeSessions.filter(s=>!s.is_vip && this.isOffHoursNow()).length; },
+    subsActiveCount(){ return this.subs.filter(a=>a.is_active).length; },
+    subsPageCount(){ return Math.max(1,Math.ceil(this.subs.length/PS)); },
+    subsPaged(){ const s=(this.subsPage-1)*PS; return this.subs.slice(s,s+PS); },
+    currentTabLabel(){
+      const m={dashboard:this.t('nav_dashboard'),monitor:this.t('nav_monitor'),entries:this.t('nav_entries'),exits:this.t('nav_exits'),report:this.t('nav_report'),tariffs:this.t('nav_tariffs'),vip:this.t('nav_vip'),blacklist:this.t('nav_blacklist'),subs:this.t('nav_subs'),settings:this.t('nav_settings')};
+      return m[this.tab]||this.tab;
+    },
+    currentTabIcon(){
+      const m={dashboard:'bi bi-speedometer2',monitor:'bi bi-display',entries:'bi bi-box-arrow-in-right',exits:'bi bi-box-arrow-right',report:'bi bi-bar-chart-line',tariffs:'bi bi-clock-history',vip:'bi bi-star-fill',blacklist:'bi bi-exclamation-octagon-fill',subs:'bi bi-person-badge-fill',settings:'bi bi-gear-fill'};
+      return m[this.tab]||'bi bi-circle';
+    },
+  },
+
+  watch:{
+    tab(){ this.navOpen=false; },
+    dashSessions(v){ const m=Math.max(1,Math.ceil(v.length/PS)); if(this.dashPage>m)this.dashPage=m; },
+    activeSessions(v){ const m=Math.max(1,Math.ceil(v.length/PS)); if(this.monPage>m)this.monPage=m; },
+    entries(v){  const m=Math.max(1,Math.ceil(v.length/PS)); if(this.entPage>m)this.entPage=m; },
+    exits(v){    const m=Math.max(1,Math.ceil(v.length/PS)); if(this.extPage>m)this.extPage=m; },
+    reportSessions(v){ const m=Math.max(1,Math.ceil(v.length/PS)); if(this.repPage>m)this.repPage=m; },
+  },
+
+  mounted(){
+    this.fetchMyMaydon();
+    this.fetchDashboard();
+    this.fetchSettings();
+    this.startMonitor();
+    this.startDashTimer();
+    this.startEventPoller();
+    this.startExitStream();
+    this.tariffModal = new bootstrap.Modal(document.getElementById('tariffModal'));
+    window.addEventListener('keydown', this.onKey);
+    document.getElementById('tariffModal').addEventListener('hidden.bs.modal',()=>{
+      this.editingTariff=null;
+      this.tariffForm={from_minutes:'',to_minutes:'',price:'',label:''};
+    });
+  },
+  beforeUnmount(){
+    if(this.monitorTimer) clearInterval(this.monitorTimer);
+    if(this.dashTimer) clearInterval(this.dashTimer);
+    if(this.eventPollTimer) clearInterval(this.eventPollTimer);
+    if(this.exitPollTimer) clearInterval(this.exitPollTimer);
+    if(this.exitWs){ this.exitWs.close(); this.exitWs = null; }
+    this.stopExitCountTimer();
+    window.removeEventListener('keydown',this.onKey);
+  },
+
+  methods:{
+    t(key){ return (TRANSLATIONS[this.lang]||TRANSLATIONS.ru)[key]||key; },
+    setLang(l){ this.lang=l; localStorage.setItem('parking_lang',l); },
+    fmtAmt(v){ const n=parseFloat(v||0); return n===0 ? this.t('free') : this.fmt(n)+' '+this.t('sum'); },
+
+    async api(url,opts={}){
+      const {headers:h={},...rest}=opts;
+      const res=await fetch(url,{credentials:'include',headers:{'X-CSRFToken':CSRF,...h},...rest});
+      if(!res.ok) throw new Error(`HTTP ${res.status}`);
+      if(res.status===204) return null;
+      return res.json();
+    },
+
+    /* ── DASHBOARD ── */
+    async fetchDashboard(silent=false){
+      if(!silent) this.loadingDash=true;
+      try{
+        const [active, exitedToday, todayAll]=await Promise.all([
+          this.api('/api/parking-sessions/?status=ACTIVE'),
+          this.api(`/api/parking-sessions/?status=EXITED&exit_date=${today()}`),
+          this.api(`/api/parking-sessions/?start=${today()}&end=${today()}`)
+        ]);
+        this.activeSessions=active; this.activeCount=active.length;
+        this.todayExits=exitedToday.length;
+        this.todayRevenue=exitedToday.reduce((s,x)=>s+parseFloat(x.calculated_amount||x.current_amount||0),0);
+        this.todayEntries=todayAll.length;
+        const combined=[...active,...exitedToday];
+        combined.sort((a,b)=>new Date(b.exit_time||b.entry_time)-new Date(a.exit_time||a.entry_time));
+        this.dashSessions=combined;
+      }catch(e){console.error(e);}finally{if(!silent) this.loadingDash=false;}
+    },
+    startDashTimer(){
+      if(this.dashTimer) clearInterval(this.dashTimer);
+      this.dashTimer=setInterval(()=>this.fetchDashboard(true),60000);
+    },
+
+    /* ── ANPR EVENT POLLER ── */
+    startEventPoller(){
+      if(this.eventPollTimer) clearInterval(this.eventPollTimer);
+      this.eventPollTimer=setInterval(()=>this.pollLastEvent(),3000);
+    },
+    async pollLastEvent(){
+      try{
+        const res=await this.api('/api/last-anpr-event/');
+        const ts=res.last_event;
+        if(this.lastAnprEvent!==null && ts!==this.lastAnprEvent){
+          this.fetchDashboard(true);
+          this.fetchMonitor();
+        }
+        this.lastAnprEvent=ts;
+      }catch(e){ /* ignore, keep polling */ }
+    },
+
+    /* ── WebSocket: EXIT EVENTS ── */
+    async startExitStream(){
+      if(this.exitPollTimer) clearInterval(this.exitPollTimer);
+      // Anchor last known exit id for fallback polling, and enqueue any
+      // sessions still waiting for confirmation (backlog from exit_manual_close
+      // parkings, where nothing auto-confirms them while the dashboard is closed).
+      try{
+        const init = await this.api('/api/new-exits/');
+        this.lastExitId = init.since_id;
+        for(const s of (init.exits||[])) this._enqueueExit(s);
+      }catch(e){ this.lastExitId = 0; }
+
+      this._connectExitWs();
+    },
+    _connectExitWs(){
+      if(this.exitWs){ this.exitWs.close(); this.exitWs = null; }
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      const ws = new WebSocket(`${proto}://${location.host}/ws/exits/`);
+      ws.onmessage = (e) => {
+        try{
+          const s = JSON.parse(e.data);
+          this._handleExitEvent(s);
+        }catch(err){}
+      };
+      ws.onopen = () => {
+        // WebSocket connected — stop fallback polling
+        if(this.exitPollTimer){ clearInterval(this.exitPollTimer); this.exitPollTimer = null; }
+      };
+      ws.onclose = () => {
+        // WebSocket closed — start fallback polling until reconnect
+        if(!this.exitPollTimer){
+          this.exitPollTimer = setInterval(()=>this.pollNewExits(), 1000);
+        }
+        // Reconnect after 2s
+        setTimeout(()=>{ if(this.exitWs === ws) this._connectExitWs(); }, 2000);
+      };
+      ws.onerror = () => ws.close();
+      this.exitWs = ws;
+    },
+    _handleExitEvent(s){
+      if(s.event==='payment_update'){
+        this._onExitPaymentUpdate(s);
+        return;
+      }
+      this._enqueueExit(s);
+      this.fetchDashboard(true);
+    },
+    _enqueueExit(s){
+      if(!s||!s.id) return;
+      if(s.id > (this.lastExitId||0)) this.lastExitId = s.id;
+      if(s.is_vip) return;
+      if(s.payment_status==='CONFIRMED') return;
+      if(this.seenExitIds.has(s.id)) return;
+      this.seenExitIds.add(s.id);
+      this.exitQueue.push({...s, confirmed:false, _handling:false});
+      if(!this.exitModal) this.showNextExit();
+    },
+    async _onExitPaymentUpdate(s){
+      if(!s||!s.id) return;
+      if(this.exitModal&&this.exitModal.id===s.id&&!this.exitModal._handling){
+        this.stopExitCountTimer();
+        this.stopExitPaymentWatch();
+        await this._advanceExitQueue(true, true);
+        return;
+      }
+      const idx=this.exitQueue.findIndex(x=>x.id===s.id);
+      if(idx>=0 && s.payment_status==='CONFIRMED') this.exitQueue.splice(idx,1);
+    },
+    async pollNewExits(){
+      if(this.lastExitId === null) return;
+      try{
+        const res = await this.api(`/api/new-exits/?since_id=${this.lastExitId}`);
+        if(res.since_id > this.lastExitId) this.lastExitId = res.since_id;
+        for(const s of (res.exits||[])) this._handleExitEvent(s);
+      }catch(e){}
+    },
+
+    /* ── MONITOR ── */
+    startMonitor(){
+      this.fetchMonitor();
+      if(this.monitorTimer) clearInterval(this.monitorTimer);
+      this.monitorTimer=setInterval(()=>this.fetchMonitor(),60000);
+    },
+    async fetchMonitor(){
+      try{
+        const active=await this.api('/api/parking-sessions/?status=ACTIVE');
+        this.activeSessions=active; this.activeCount=active.length;
+        for(const s of active){
+          if(s.is_blacklisted && !this.notifiedBlacklisted.has(s.id)){
+            this.notifiedBlacklisted.add(s.id);
+            this.toast(`⚠ ${this.t('bl_alert')} ${s.nomer}`,'error');
+          }
+        }
+      }catch(e){console.error(e);}
+      try{
+        const exited=await this.api(`/api/parking-sessions/?status=EXITED&exit_date=${today()}`);
+        const cutoff=new Date(Date.now()-30*60*1000);
+        this.recentExits=exited.filter(s=>s.exit_time&&new Date(s.exit_time)>=cutoff).sort((a,b)=>new Date(b.exit_time)-new Date(a.exit_time));
+        if(!this.monitorReady){
+          for(const s of this.recentExits) this.seenExitIds.add(s.id);
+          this.monitorReady=true;
+        } else {
+          let hasNew=false;
+          for(const s of this.recentExits){
+            if(!this.seenExitIds.has(s.id)){
+              this.seenExitIds.add(s.id);
+              if(s.is_vip) continue;
+              if(s.payment_status==='CONFIRMED') continue;
+              this.exitQueue.push({...s, confirmed:false, _handling:false});
+              hasNew=true;
+            }
+          }
+          if(hasNew){
+            if(!this.exitModal) this.showNextExit();
+            this.fetchDashboard(true);
+          }
+        }
+      }catch(e){console.error(e);}
+    },
+    renderPlate(nomer, size='sm'){
+      if(!nomer) return '';
+      const cls = `uz-plate uz-plate--${size}`;
+      const flag = `<span class="uz-plate-flag"><span class="uz-plate-flag-stripes"><span class="uz-plate-flag-blue"></span><span class="uz-plate-flag-white"></span><span class="uz-plate-flag-green"></span></span><span class="uz-plate-uz">UZ</span></span>`;
+      // Normalize: strip spaces, uppercase → try standard UZ format: 2digits + 1letter + 3digits + 2letters
+      const raw = String(nomer).trim().toUpperCase().replace(/\s+/g, '');
+      const std = raw.match(/^(\d{2})([A-Z])(\d{3})([A-Z]{2})$/);
+      if(std) {
+        const code = `${std[2]} ${std[3]} ${std[4]}`;
+        return `<span class="${cls}"><span class="uz-plate-region">${std[1]}</span><span class="uz-plate-code">${code}</span>${flag}</span>`;
+      }
+      // Fallback: split at leading 2 digits
+      const m = String(nomer).trim().match(/^(\d{2})\s*(.+)$/);
+      if(m) return `<span class="${cls}"><span class="uz-plate-region">${m[1]}</span><span class="uz-plate-code">${m[2].trim().toUpperCase()}</span>${flag}</span>`;
+      return `<span class="${cls}"><span class="uz-plate-code">${String(nomer).toUpperCase()}</span>${flag}</span>`;
+    },
+    printReceipt(s){
+      const fmt = dt => {
+        if(!dt) return '—';
+        const d = new Date(dt);
+        const pad = n => String(n).padStart(2,'0');
+        return `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      };
+      const fmtSum = v => Number(v||0).toLocaleString('uz-UZ') + " so'm";
+      const duration = () => {
+        if(!s.entry_time||!s.exit_time) return '—';
+        const diff = Math.round((new Date(s.exit_time)-new Date(s.entry_time))/60000);
+        const h=Math.floor(diff/60), m=diff%60;
+        return h>0 ? `${h}s ${m}d` : `${m}d`;
+      };
+      const parkName = this.parkingName || 'TURARGOHI';
+
+      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Chek</title>
+<style>
+  @page{size:58mm auto;margin:2mm}
+  *{box-sizing:border-box}
+  body{width:54mm;margin:0 auto;padding:2mm 1mm;font-family:'Courier New',monospace;font-size:8.5pt;color:#000}
+  .park{text-align:center;font-size:13pt;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:1mm}
+  .subtitle{text-align:center;font-size:8pt;letter-spacing:2px;margin-bottom:2mm}
+  .dash{border:none;border-top:1px dashed #000;margin:2mm 0}
+  .plate{text-align:center;font-size:18pt;font-weight:700;letter-spacing:3px;margin:3mm 0;border:1.5px solid #000;padding:1mm;border-radius:2mm}
+  .row{display:flex;justify-content:space-between;margin:1.2mm 0;font-size:8pt}
+  .row .lbl{color:#333}
+  .row .val{font-weight:600;text-align:right}
+  .total-row{display:flex;justify-content:space-between;align-items:center;margin:2mm 0;font-size:11pt;font-weight:700}
+  .footer{text-align:center;font-size:7pt;color:#555;margin-top:2mm;border-top:1px dashed #000;padding-top:2mm}
+  @media print{body{width:54mm}}
+</style></head><body>
+<div class="park">${parkName}</div>
+<div class="subtitle">PARKING CHEKI</div>
+<hr class="dash">
+<div class="plate">${s.nomer}</div>
+<hr class="dash">
+<div class="row"><span class="lbl">Kirish:</span><span class="val">${fmt(s.entry_time)}</span></div>
+<div class="row"><span class="lbl">Chiqish:</span><span class="val">${fmt(s.exit_time)}</span></div>
+<div class="row"><span class="lbl">Davomiyligi:</span><span class="val">${duration()}</span></div>
+<hr class="dash">
+<div class="total-row"><span>Jami:</span><span>${fmtSum(s.calculated_amount)}</span></div>
+<hr class="dash">
+<div class="footer">Xizmatimizdan foydalanganingiz uchun rahmat!</div>
+</body></html>`;
+
+      const frame = document.getElementById('receipt-frame');
+      frame.onload = () => {
+        frame.onload = null;
+        console.log(`[ЧЕК] Печать: ${s.nomer} | ${fmtSum(s.calculated_amount)} | ${fmt(s.exit_time)}`);
+        frame.contentWindow.print();
+      };
+      const blob = new Blob([html], {type: 'text/html; charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      frame.src = url;
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    },
+    showNextExit(){
+      this.stopExitCountTimer();
+      this.stopExitPaymentWatch();
+      while(this.exitQueue.length>0 && this.exitQueue[0].payment_status==='CONFIRMED'){
+        this.exitQueue.shift();
+      }
+      this.exitModal = this.exitQueue.length>0 ? this.exitQueue[0] : null;
+      if(this.exitModal){
+        this.exitModal.confirmed=false;
+        this.exitModal._handling=false;
+        if(this.settingsForm.print_receipt && this.settingsForm.receipt_device==='POS' && parseFloat(this.exitModal.calculated_amount||0)>0){
+          this.printReceipt(this.exitModal);
+        }
+        this.startExitCountTimer();
+        this.startExitPaymentWatch();
+      }
+    },
+    startExitPaymentWatch(){
+      this.stopExitPaymentWatch();
+      this.exitPaymentWatch=setInterval(()=>this.checkExitPaymentRemote(),1500);
+    },
+    stopExitPaymentWatch(){
+      if(this.exitPaymentWatch){ clearInterval(this.exitPaymentWatch); this.exitPaymentWatch=null; }
+    },
+    async checkExitPaymentRemote(){
+      if(!this.exitModal||this.exitModal._handling) return;
+      try{
+        const s=await this.api(`/api/parking-sessions/${this.exitModal.id}/`);
+        if(s.payment_status==='CONFIRMED'){
+          this.stopExitCountTimer();
+          await this._advanceExitQueue(true, true);
+        }
+      }catch(e){}
+    },
+    _exitAmount(s){
+      return parseFloat(s&&(s.calculated_amount??s.current_amount)||0);
+    },
+    async _confirmExitPaymentIfNeeded(s){
+      if(!s||s.payment_status==='CONFIRMED') return true;
+      for(let attempt=0;attempt<3;attempt++){
+        try{
+          await this.api(`/api/parking-sessions/${s.id}/confirm-payment/`,{method:'POST'});
+          s.payment_status='CONFIRMED';
+          const re=this.recentExits.find(x=>x.id===s.id);
+          if(re) re.payment_status='CONFIRMED';
+          return true;
+        }catch(e){
+          if(attempt<2) await new Promise(r=>setTimeout(r,800));
+        }
+      }
+      return false;
+    },
+    async _advanceExitQueue(refreshDashboard, skipConfirm=false){
+      const item=this.exitModal;
+      if(item&&!skipConfirm){
+        const ok=await this._confirmExitPaymentIfNeeded(item);
+        if(!ok){
+          item._handling=false;
+          this.startExitCountTimer();
+          this.startExitPaymentWatch();
+          this.toast('❗ Ulanish xatosi — keyinroq tasdiqlang','error');
+          return;
+        }
+      }
+      this.stopExitCountTimer();
+      this.stopExitPaymentWatch();
+      this.exitModal=null;
+      if(this.exitQueue.length) this.exitQueue.shift();
+      this.showNextExit();
+      if(refreshDashboard) this.fetchDashboard(true);
+    },
+    startExitCountTimer(){
+      if(this.settingsForm.exit_manual_close) return;
+      this.stopExitCountTimer();
+      const secs = this.settingsForm.exit_window_seconds || 10;
+      this.exitCountdown = secs;
+      this.exitCountTimer=setInterval(()=>{
+        this.exitCountdown--;
+        if(this.exitCountdown<=0){
+          this.stopExitCountTimer();
+          // Сервер сам подтвердит оплату (Celery-задача auto_confirm_exit_payment,
+          // запланированная в handle_exit при выезде). Модалка закроется по
+          // WS-событию payment_update через _onExitPaymentUpdate.
+        }
+      },1000);
+    },
+    stopExitCountTimer(){
+      if(this.exitCountTimer){ clearInterval(this.exitCountTimer); this.exitCountTimer=null; }
+    },
+    async confirmExitModal(){
+      if(!this.exitModal||this.exitModal._handling) return;
+      if(this.settingsForm.print_receipt && this.settingsForm.receipt_device==='KKM' && this._exitAmount(this.exitModal)>0){
+        return this.confirmWithPaymentType('CASH');
+      }
+      this.exitModal._handling=true;
+      this.stopExitCountTimer();
+      const ok=await this._confirmExitPaymentIfNeeded(this.exitModal);
+      if(ok){
+        this.toast(this.t('btn_confirm'),'success');
+        await this._advanceExitQueue(true, true);
+      }else{
+        this.exitModal._handling=false;
+        this.toast('❗ Ulanish xatosi — keyinroq tasdiqlang','error');
+        this.startExitCountTimer();
+        this.startExitPaymentWatch();
+      }
+    },
+    async confirmWithPaymentType(paymentType) {
+      if (!this.exitModal || this.exitModal._handling) return;
+      this.exitModal._handling = true;
+      this.stopExitCountTimer();
+      const s = this.exitModal;
+      if (s.payment_status !== 'CONFIRMED') {
+        let confirmed = false;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const r = await this.api(`/api/parking-sessions/${s.id}/confirm-payment/`, {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({ payment_type: paymentType }),
+            });
+            s.payment_status = 'CONFIRMED';
+            const re = this.recentExits.find(x => x.id === s.id);
+            if (re) re.payment_status = 'CONFIRMED';
+            if (r && r.fiscal_warning) this.toast(r.fiscal_warning, 'error');
+            confirmed = true;
+            break;
+          } catch (e) {
+            if (attempt < 2) await new Promise(r => setTimeout(r, 800));
+          }
+        }
+        if (!confirmed) {
+          this.exitModal._handling = false;
+          this.startExitCountTimer();
+          this.startExitPaymentWatch();
+          return;
+        }
+      }
+      await this._advanceExitQueue(true, true);
+    },
+    async dismissExitModal(){
+      if(!this.exitModal||this.exitModal._handling) return;
+      this.exitModal._handling=true;
+      this.stopExitCountTimer();
+      const s=this.exitModal;
+      if(s.payment_status!=='CONFIRMED' && parseFloat(s.calculated_amount||s.current_amount||0)>0){
+        try{ await this.api(`/api/parking-sessions/${s.id}/confirm-payment/`,{method:'POST'}); }catch(e){}
+      }
+      await this._advanceExitQueue(true);
+    },
+    async imtiyozExit(s){
+      if(!s||s._handling) return;
+      s._handling=true;
+      this.stopExitCountTimer();
+      try{
+        await this.api(`/api/parking-sessions/${s.id}/free/`,{method:'POST'});
+        const r=this.recentExits.find(x=>x.id===s.id);
+        if(r){r.payment_status='CONFIRMED';r.calculated_amount=0;}
+        this.toast(`${s.nomer} — ${this.t('btn_skip')}`,'success');
+        await this._advanceExitQueue(true, true);
+      }catch(e){
+        s._handling=false;
+        this.toast(this.t('msg_error'),'error');
+        this.startExitCountTimer();
+        this.startExitPaymentWatch();
+      }
+    },
+    async confirmPayment(s){
+      try{
+        await this.api(`/api/parking-sessions/${s.id}/confirm-payment/`,{method:'POST'});
+        s.payment_status='CONFIRMED';
+        const re=this.recentExits.find(x=>x.id===s.id);
+        if(re) re.payment_status='CONFIRMED';
+        this.toast(this.t('msg_payment_ok'),'success');
+      }catch(e){this.toast(this.t('msg_error'),'error');}
+    },
+
+    /* ── ENTRIES ── */
+    async fetchEntries(){
+      this.loadingEntries=true;
+      try{
+        let u='/api/parking-sessions/?';
+        if(this.entryFilter.start) u+=`start=${this.entryFilter.start}&`;
+        if(this.entryFilter.end)   u+=`end=${this.entryFilter.end}&`;
+        if(this.entryFilter.nomer) u+=`nomer=${this.entryFilter.nomer}&`;
+        this.entries=await this.api(u);
+      }catch(e){console.error(e);}finally{this.loadingEntries=false;}
+    },
+
+    /* ── EXITS ── */
+    async fetchExits(){
+      this.loadingExits=true;
+      try{
+        let u='/api/parking-sessions/?status=EXITED&';
+        if(this.exitFilter.start) u+=`start=${this.exitFilter.start}&`;
+        if(this.exitFilter.end)   u+=`end=${this.exitFilter.end}&`;
+        if(this.exitFilter.nomer) u+=`nomer=${this.exitFilter.nomer}&`;
+        this.exits=await this.api(u);
+      }catch(e){console.error(e);}finally{this.loadingExits=false;}
+    },
+
+    /* ── REPORT ── */
+    async fetchReport(){
+      this.loadingReport=true;
+      try{
+        let u='/api/parking-sessions/?status=EXITED&';
+        if(this.reportFilter.start) u+=`start=${this.reportFilter.start}&`;
+        if(this.reportFilter.end)   u+=`end=${this.reportFilter.end}&`;
+        this.reportSessions=await this.api(u);
+        this.reportTotal=this.reportSessions.reduce((s,x)=>s+parseFloat(x.calculated_amount||x.current_amount||0),0);
+      }catch(e){console.error(e);}finally{this.loadingReport=false;}
+    },
+
+    /* ── TARIFFS ── */
+    async fetchTariffs(){
+      this.loadingTariffs=true;
+      try{this.tariffs=await this.api('/api/paid-tarif/');}
+      catch(e){console.error(e);}finally{this.loadingTariffs=false;}
+    },
+    openAddModal(){ this.editingTariff=null; this.tariffForm={from_minutes:'',to_minutes:'',price:'',label:''}; this.tariffModal.show(); },
+    openEditModal(t){ this.editingTariff=t; this.tariffForm={from_minutes:t.from_minutes,to_minutes:t.to_minutes,price:t.price,label:t.label||''}; this.tariffModal.show(); },
+    async saveTariff(){
+      if(this.tariffForm.from_minutes===''||this.tariffForm.to_minutes===''||this.tariffForm.price===''){ this.toast(this.t('msg_fill'),'error'); return; }
+      this.savingTariff=true;
+      const p={from_minutes:Number(this.tariffForm.from_minutes),to_minutes:Number(this.tariffForm.to_minutes),price:Number(this.tariffForm.price),label:this.tariffForm.label.trim()};
+      try{
+        if(this.editingTariff){
+          await this.api(`/api/paid-tarif/${this.editingTariff.id}/`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+          this.toast(this.t('msg_tariff_updated'),'success');
+        }else{
+          await this.api('/api/paid-tarif/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+          this.toast(this.t('msg_tariff_added'),'success');
+        }
+        this.tariffModal.hide(); await this.fetchTariffs();
+      }catch(e){this.toast(this.t('msg_save_error'),'error');}finally{this.savingTariff=false;}
+    },
+    async deleteTariff(t){
+      if(!confirm(`${this.t('confirm_delete_tariff')} ${t.label||t.from_minutes+'-'+t.to_minutes+' '+this.t('min_abbr')}?`)) return;
+      try{await this.api(`/api/paid-tarif/${t.id}/`,{method:'DELETE'}); this.toast(this.t('msg_tariff_deleted'),'success'); await this.fetchTariffs();}
+      catch(e){this.toast(this.t('msg_error'),'error');}
+    },
+
+    /* ── VIP ── */
+    async fetchVip(){
+      this.loadingVip=true;
+      try{this.vipList=await this.api('/api/vip-nomer/');}
+      catch(e){console.error(e);}finally{this.loadingVip=false;}
+    },
+    async addVip(){
+      const nomer=this.vipForm.nomer.trim().toUpperCase(); if(!nomer) return;
+      try{
+        await this.api('/api/vip-nomer/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nomer,primech:this.vipForm.primech.trim()})});
+        this.vipForm={nomer:'',primech:''}; this.vipAddMode=false;
+        await this.fetchVip(); this.toast(`${nomer} ${this.t('msg_added_vip')}`,'success');
+      }catch(e){this.toast(this.t('msg_vip_exists'),'error');}
+    },
+    async deleteVip(v){
+      if(!confirm(`${this.t('confirm_delete_vip')} ${v.nomer}?`)) return;
+      try{await this.api(`/api/vip-nomer/${v.id}/`,{method:'DELETE'}); this.vipList=this.vipList.filter(x=>x.id!==v.id); this.toast(`${v.nomer} ${this.t('msg_deleted')}`,'success');}
+      catch(e){this.toast(this.t('msg_error'),'error');}
+    },
+
+    /* ── BLACKLIST ── */
+    async fetchBlacklist(){
+      this.loadingBl=true;
+      try{this.blacklist=await this.api('/api/blacklist/');}
+      catch(e){console.error(e);}finally{this.loadingBl=false;}
+    },
+    async addToBlacklist(s){
+      if(!confirm(`${this.t('btn_add_bl')}: ${s.nomer}?`)) return;
+      try{
+        await this.api('/api/blacklist/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nomer:s.nomer,reason:''})});
+        s.is_blacklisted=true;
+        this.toast(`${s.nomer} — ${this.t('nav_blacklist')}`,'error');
+      }catch(e){this.toast(this.t('msg_error'),'error');}
+    },
+    async blacklistAndFree(s){
+      if(!confirm(`${this.t('btn_bl_free')}: ${s.nomer}?`)) return;
+      if(!s||s._handling) return;
+      s._handling=true;
+      this.stopExitCountTimer();
+      try{
+        await this.api(`/api/parking-sessions/${s.id}/blacklist-and-free/`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:this.t('bl_added_on_exit')})});
+        s.is_blacklisted=true;
+        const sess=this.recentExits.find(x=>x.id===s.id);
+        if(sess){sess.payment_status='CONFIRMED'; sess.calculated_amount=0;}
+        this.toast(`${s.nomer} — ${this.t('btn_bl_free')}`,'error');
+        await this._advanceExitQueue(true, true);
+      }catch(e){
+        s._handling=false;
+        this.toast(this.t('msg_error'),'error');
+        this.startExitCountTimer();
+        this.startExitPaymentWatch();
+      }
+    },
+    async addBlacklist(){
+      const nomer=this.blForm.nomer.trim().toUpperCase(); if(!nomer) return;
+      try{
+        await this.api('/api/blacklist/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nomer,reason:this.blForm.reason.trim()})});
+        this.blForm={nomer:'',reason:''}; this.blAddMode=false;
+        await this.fetchBlacklist(); this.toast(`${nomer} ${this.t('nav_blacklist')}`,'success');
+      }catch(e){this.toast(this.t('msg_bl_exists'),'error');}
+    },
+    async deleteBlacklist(b){
+      if(!confirm(`${this.t('confirm_delete_bl')} ${b.nomer}?`)) return;
+      try{await this.api(`/api/blacklist/${b.id}/`,{method:'DELETE'}); this.blacklist=this.blacklist.filter(x=>x.id!==b.id); this.toast(`${b.nomer} ${this.t('msg_deleted')}`,'success');}
+      catch(e){this.toast(this.t('msg_error'),'error');}
+    },
+
+    /* ── SETTINGS ── */
+    async fetchMyMaydon(){
+      try{
+        const d = await this.api('/api/my-maydon/');
+        this.parkingId = d && d.id ? d.id : null;
+        this.parkingName = d && d.nomi ? d.nomi : '';
+      }catch(e){
+        this.parkingId = null;
+      }
+    },
+    async fetchSettings(){
+      this.loadingSettings=true;
+      try{
+        if(!this.parkingId) await this.fetchMyMaydon();
+        const q = this.parkingId ? `?parking=${this.parkingId}` : '';
+        const d=await this.api('/api/parking-settings/' + q);
+        this.settingsForm={work_start:d.work_start||'',work_end:d.work_end||'',auto_close_days:d.auto_close_days||0,print_receipt:!!d.print_receipt,receipt_device:d.receipt_device||null,exit_window_seconds:d.exit_window_seconds??10,exit_manual_close:!!d.exit_manual_close,use_global_vip:d.use_global_vip!==false};
+      }catch(e){console.error(e);}finally{this.loadingSettings=false;}
+    },
+    onPrintReceiptChange(){
+      if(!this.settingsForm.print_receipt) this.settingsForm.receipt_device=null;
+    },
+    async saveSettings(){
+      this.savingSettings=true;
+      try{
+        if(!this.parkingId) await this.fetchMyMaydon();
+        const q = this.parkingId ? `?parking=${this.parkingId}` : '';
+        await this.api('/api/parking-settings/' + q,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(this.settingsForm)});
+        this.toast(this.t('btn_save'),'success');
+      }catch(e){this.toast(this.t('msg_error'),'error');}finally{this.savingSettings=false;}
+    },
+
+    async logout(){
+      try{await this.api('/api/auth/logout/',{method:'POST'});}catch(e){}
+      window.location.href='/login/';
+    },
+
+    /* ── PHOTO ── */
+    murl(p){ if(!p) return null; return p.startsWith('/media/') ? p : '/media/'+p; },
+    openPhoto(s, prefer){
+      this.photo.nomer    = s.nomer;
+      this.photo.entryUrl = s.entry_image_path ? this.murl(s.entry_image_path) : null;
+      this.photo.exitUrl  = s.exit_image_path  ? this.murl(s.exit_image_path)  : null;
+      this.photo.tab      = prefer==='exit' && this.photo.exitUrl ? 'exit' : 'entry';
+      this.photo.time     = this.fdt(prefer==='exit' ? s.exit_time : s.entry_time);
+      this.photo.show     = true;
+    },
+
+    /* ── EXCEL ── */
+    exportXlsx(rows, type, name){
+      if(!rows.length){ this.toast(this.t('no_data'),'warning'); return; }
+      const H = {
+        active:   ['№',this.t('th_plate'),this.t('th_entry_time'),this.t('th_on_parking'),this.t('th_amount')],
+        dashboard:['№',this.t('th_plate'),this.t('th_entry_time'),this.t('th_on_parking'),this.t('th_amount')],
+        entries:  ['№',this.t('th_plate'),this.t('th_status'),this.t('th_entry_time'),this.t('th_device')],
+        exits:    ['№',this.t('th_plate'),this.t('th_entry_time'),this.t('th_exit_time'),this.t('th_duration'),this.t('th_amount'),this.t('th_payment')],
+        report:   ['№',this.t('th_plate'),'Примечания',this.t('th_entry_time'),this.t('th_exit_time'),this.t('th_duration'),this.t('th_amount'),this.t('th_payment'),'Повтор','Категория'],
+      };
+      const data = [H[type]||H.exits];
+      rows.forEach((s,i)=>{
+        const dur = s.exit_time ? this.elapsedB(s.entry_time,s.exit_time) : this.elapsed(s.entry_time);
+        const amt = parseFloat(s.calculated_amount||s.current_amount||0);
+        if(type==='active'||type==='dashboard'){
+          data.push([i+1, s.nomer, this.fdt(s.entry_time), this.elapsed(s.entry_time), amt]);
+        } else if(type==='entries'){
+          data.push([i+1, s.nomer, s.status==='ACTIVE'?this.t('status_active'):this.t('status_exited'), this.fdt(s.entry_time), s.entry_device_serial||'—']);
+        } else if(type==='report'){
+          const pay = s.payment_status==='CONFIRMED'?this.t('badge_paid'):this.t('badge_wait');
+          const repeat = s.is_repeat ? 'Да' : '';
+          let cat = '';
+          if(s.is_blacklisted) cat='ЧС';
+          else if(s.is_vip) cat=this.vipNote(s)?`VIP — ${this.vipNote(s)}`:'VIP';
+          else if(s.is_abonent) cat=`Абонент (${s.abonent_tarif||''})`;
+          const note = s.is_vip ? this.vipNote(s) : '';
+          data.push([i+1, s.nomer, note, this.fdt(s.entry_time), this.fdt(s.exit_time), dur, amt, pay, repeat, cat]);
+        } else {
+          const pay = s.payment_status==='CONFIRMED'?this.t('badge_paid'):this.t('badge_wait');
+          data.push([i+1, s.nomer, this.fdt(s.entry_time), this.fdt(s.exit_time), dur, amt, pay]);
+        }
+      });
+      if(type==='report'){
+        const totalAmt = rows.reduce((s,x)=>s+parseFloat(x.calculated_amount||x.current_amount||0),0);
+        data.push([`Итого: ${rows.length} авто`,'','','','','',totalAmt,'','','']);
+      }
+      const ws=XLSX.utils.aoa_to_sheet(data);
+      if(type==='report')
+        ws['!cols']=[{wch:5},{wch:14},{wch:20},{wch:18},{wch:18},{wch:14},{wch:14},{wch:12},{wch:8},{wch:18}];
+      else
+        ws['!cols']=[{wch:5},{wch:14},{wch:18},{wch:18},{wch:14},{wch:14},{wch:12}];
+      const wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb,ws,name.slice(0,31));
+      XLSX.writeFile(wb,`${name}_${today()}.xlsx`);
+    },
+
+    /* ── HELPERS ── */
+    vipNote(s){ return (s.vip_primech||'').trim(); },
+    fmt(v){ return Number(v||0).toLocaleString('ru-RU'); },
+    isOffHoursNow(){
+      const ws=this.settingsForm.work_start, we=this.settingsForm.work_end;
+      if(!ws || !we || ws===we) return false; // круглосуточно — вне рабочих часов не бывает
+      const now=new Date();
+      const nowMin=now.getHours()*60+now.getMinutes();
+      const [wsH,wsM]=ws.split(':').map(Number);
+      const [weH,weM]=we.split(':').map(Number);
+      const wsMin=wsH*60+wsM, weMin=weH*60+weM;
+      const inWork = wsMin<=weMin ? (nowMin>=wsMin && nowMin<=weMin) : (nowMin>=wsMin || nowMin<=weMin);
+      return !inWork;
+    },
+    fdt(dt){ if(!dt) return '—'; return new Date(dt).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}); },
+    fdate(dt){ if(!dt) return '—'; return new Date(dt).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'}); },
+    elapsed(from){
+      if(!from) return '—';
+      const d=Math.floor((Date.now()-new Date(from))/60000);
+      if(d<60) return `${d} мин`;
+      const h=Math.floor(d/60),m=d%60; return m?`${h}ч ${m}мин`:`${h}ч`;
+    },
+    elapsedB(from,to){
+      if(!from||!to) return '—';
+      const d=Math.floor((new Date(to)-new Date(from))/60000);
+      if(d<60) return `${d} мин`;
+      const h=Math.floor(d/60),m=d%60; return m?`${h}ч ${m}мин`:`${h}ч`;
+    },
+    toast(msg,type){
+      Toastify({text:msg,duration:3000,gravity:'top',position:'right',stopOnFocus:true,
+        style:{background:type==='success'?'#16a34a':type==='warning'?'#f59e0b':'#dc2626',borderRadius:'10px',fontSize:'.9rem',padding:'.6rem 1.1rem'}
+      }).showToast();
+    },
+    onKey(e){
+      if(e.key==='Escape'){
+        if(this.subModal.show){ this.subModal.show=false; return; }
+        if(this.exitModal){ this.dismissExitModal(); return; }
+        this.photo.show=false; return;
+      }
+      if(e.key==='Enter'&&this.exitModal&&!this.exitModal._handling){ e.preventDefault(); this.confirmExitModal(); }
+    },
+
+    /* ── SUBSCRIPTIONS ── */
+    async fetchSubs(){
+      this.subsLoading=true;
+      try{ this.subs=await this.api('/api/abonement/'); }
+      catch(e){ console.error(e); }
+      finally{ this.subsLoading=false; }
+    },
+    async fetchSubsExpiring(){
+      this.subsExpiringLoading=true;
+      try{ this.subsExpiring=await this.api('/api/abonement/expiring/'); }
+      catch(e){ console.error(e); }
+      finally{ this.subsExpiringLoading=false; }
+    },
+    fmtSumSub(v){ const n=Number(v||0); return n===0?'Бесплатно':n.toLocaleString('ru-RU')+' сўм'; },
+    subDaysLeft(dateStr){ return Math.max(0,Math.ceil((new Date(dateStr)-new Date())/86400000)); },
+    subAddMonths(dateStr,months){
+      const d=new Date(dateStr); d.setMonth(d.getMonth()+months);
+      return d.toISOString().slice(0,10);
+    },
+    subCalcInfo(){
+      const PRICES={'1M':60000,'3M':180000,'6M':360000,'12M':720000};
+      const MONTHS={'1M':1,'3M':3,'6M':6,'12M':12};
+      const {tarif_type,start_date}=this.subModal;
+      if(!tarif_type||!start_date) return;
+      this.subModal.calcEndDate=this.subAddMonths(start_date,MONTHS[tarif_type]);
+      this.subModal.calcPrice=PRICES[tarif_type];
+    },
+    openSubForm(a=null){
+      const today=new Date().toISOString().slice(0,10);
+      if(a){
+        this.subModal={show:true,isEdit:true,editId:a.id,saving:false,
+          nomer:a.nomer,telefon:a.telefon,tarif_type:a.tarif_type,start_date:a.start_date,
+          calcEndDate:a.end_date,calcPrice:a.summa_display};
+      } else {
+        this.subModal={show:true,isEdit:false,editId:null,saving:false,
+          nomer:'',telefon:'',tarif_type:'1M',start_date:today,
+          calcEndDate:this.subAddMonths(today,1),calcPrice:60000};
+      }
+      this.subTab='list';
+    },
+    async saveSub(){
+      const m=this.subModal;
+      if(!m.nomer||!m.telefon||!m.tarif_type||!m.start_date){ this.toast(this.t('msg_fill'),'error'); return; }
+      m.saving=true;
+      try{
+        const url=m.isEdit?`/api/abonement/${m.editId}/`:'/api/abonement/';
+        const method=m.isEdit?'PUT':'POST';
+        const body={nomer:m.nomer.toUpperCase(),telefon:m.telefon,tarif_type:m.tarif_type,start_date:m.start_date};
+        const r=await fetch(url,{method,credentials:'include',
+          headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
+          body:JSON.stringify(body)});
+        if(r.ok){
+          m.show=false;
+          await this.fetchSubs();
+          await this.fetchSubsExpiring();
+          this.toast(m.isEdit?this.t('btn_save')+' ✓':'Абонемент добавлен','success');
+        } else {
+          const err=await r.json();
+          this.toast(JSON.stringify(err),'error');
+        }
+      } finally{ m.saving=false; }
+    },
+    async deleteSub(a){
+      if(!confirm(`Удалить абонемент ${a.nomer}?`)) return;
+      try{
+        await this.api(`/api/abonement/${a.id}/`,{method:'DELETE'});
+        await this.fetchSubs();
+        this.toast(this.t('msg_deleted'),'success');
+      } catch(e){ this.toast(this.t('msg_error'),'error'); }
+    },
+    async sendSubSms(a){
+      this.smsSending=a.id;
+      try{
+        const r=await fetch(`/api/abonement/${a.id}/send-sms/`,{method:'POST',credentials:'include',headers:{'X-CSRFToken':CSRF}});
+        if(r.ok){ this.toast(`SMS сохранён для ${a.telefon} (провайдер не подключён)`,'warning'); }
+        else { this.toast(this.t('msg_error'),'error'); }
+      } finally{ this.smsSending=null; }
+    },
+  }
+}).mount('#ownerApp');
+</script>
+{% endblock %}
